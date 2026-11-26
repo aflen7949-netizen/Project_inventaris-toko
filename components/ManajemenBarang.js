@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Boxes,
   PackageX,
@@ -9,6 +10,9 @@ import {
   Wallet,
 } from "lucide-react";
 import FormBarang from "./FormBarang";
+import KontrolDaftar from "./KontrolDaftar";
+import Paginasi from "./Paginasi";
+import Tombol from "./Tombol";
 import DialogKonfirmasi from "./DialogKonfirmasi";
 import KartuStatistik from "./KartuStatistik";
 import LabelStok from "./LabelStok";
@@ -20,15 +24,104 @@ import {
   hapusBarang,
 } from "@/lib/barang";
 import { formatRupiah } from "@/lib/format";
+import { PILIHAN_URUT, terapkanKueri } from "@/lib/kueri";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useDebounce } from "@/hooks/useDebounce";
 
-export default function ManajemenBarang({ barangAwal }) {
-  const [daftar, setDaftar] = useState(barangAwal);
+const OPSI_PER_HALAMAN = [5, 10, 20];
+const KUERI_AWAL = {
+  kata: "",
+  kategori: "",
+  urut: "nama-naik",
+  halaman: 1,
+  perHalaman: 5,
+};
+
+function bacaKueriDariParams(searchParams) {
+  const kata = searchParams.get("kata") ?? "";
+  const kategori = searchParams.get("kategori") ?? "";
+  const urutRaw = searchParams.get("urut") ?? "nama-naik";
+  const urut = PILIHAN_URUT[urutRaw] ? urutRaw : "nama-naik";
+  const halaman = Math.max(1, Number(searchParams.get("halaman") ?? "1") || 1);
+  const perRaw = Number(searchParams.get("perHalaman") ?? "5");
+  const perHalaman = OPSI_PER_HALAMAN.includes(perRaw) ? perRaw : 5;
+
+  return { kata, kategori, urut, halaman, perHalaman };
+}
+
+function ManajemenBarangKonten({ barangAwal }) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const [daftar, setDaftar] = useLocalStorage("inventaris:barang", barangAwal);
   const [diedit, setDiedit] = useState(null);
   const [akanDihapus, setAkanDihapus] = useState(null);
   const [pesan, setPesan] = useState("");
+  const [kueri, setKueri] = useState(() => bacaKueriDariParams(searchParams));
 
-  // nilai turunan: dihitung, bukan disimpan di state
+  const kataTunda = useDebounce(kueri.kata, 300);
+  const kueriEfektif = { ...kueri, kata: kataTunda };
+
+  // Sinkronkan state jika URL berubah (misalnya navigasi Back/Forward browser)
+  useEffect(() => {
+    const dariUrl = bacaKueriDariParams(searchParams);
+    setKueri((lama) => {
+      const sama =
+        lama.kata === dariUrl.kata &&
+        lama.kategori === dariUrl.kategori &&
+        lama.urut === dariUrl.urut &&
+        lama.halaman === dariUrl.halaman &&
+        lama.perHalaman === dariUrl.perHalaman;
+      return sama ? lama : dariUrl;
+    });
+  }, [searchParams]);
+
+  // Perbarui query string di URL berdasarkan state kueri yang sudah ter-debounce
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (kueriEfektif.kata.trim()) params.set("kata", kueriEfektif.kata.trim());
+    if (kueriEfektif.kategori) params.set("kategori", kueriEfektif.kategori);
+    if (kueriEfektif.urut && kueriEfektif.urut !== "nama-naik") {
+      params.set("urut", kueriEfektif.urut);
+    }
+    if (kueriEfektif.halaman > 1) {
+      params.set("halaman", String(kueriEfektif.halaman));
+    }
+    if (kueriEfektif.perHalaman !== 5) {
+      params.set("perHalaman", String(kueriEfektif.perHalaman));
+    }
+
+    const qs = params.toString();
+    const target = qs ? `?${qs}` : "?";
+    if (window.location.search !== (qs ? `?${qs}` : "")) {
+      router.replace(target, { scroll: false });
+    }
+  }, [
+    kueriEfektif.kata,
+    kueriEfektif.kategori,
+    kueriEfektif.urut,
+    kueriEfektif.halaman,
+    kueriEfektif.perHalaman,
+    router,
+  ]);
+
   const ringkas = ringkasanStok(daftar);
+  const hasil = terapkanKueri(daftar, kueriEfektif);
+
+  useEffect(() => {
+    document.title = `Inventaris (${daftar.length} barang)`;
+  }, [daftar.length]);
+
+  const ubahKueri = (perubahan) =>
+    setKueri((lama) => ({ ...lama, ...perubahan, halaman: 1 }));
+  const pindahHalaman = (h) =>
+    setKueri((lama) => ({ ...lama, halaman: h }));
+
+  function kembalikanDataAwal() {
+    setDaftar(barangAwal);
+    setKueri(KUERI_AWAL);
+    setPesan("Data dikembalikan ke 12 barang awal.");
+  }
 
   function simpan(isian) {
     if (diedit) {
@@ -133,11 +226,51 @@ export default function ManajemenBarang({ barangAwal }) {
         </p>
       )}
 
+      <KontrolDaftar kueri={kueri} onUbah={ubahKueri} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+        <p aria-live="polite">
+          {hasil.total === daftar.length
+            ? `${hasil.total} barang`
+            : `${hasil.total} dari ${daftar.length} barang cocok`}
+        </p>
+
+        <label className="flex items-center gap-2">
+          <span>Tampil per halaman:</span>
+          <select
+            value={kueri.perHalaman}
+            onChange={(e) => ubahKueri({ perHalaman: Number(e.target.value) })}
+            className="rounded-lg border border-slate-300 px-2 py-1 text-slate-800"
+          >
+            {OPSI_PER_HALAMAN.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       <TabelData
         kolom={kolom}
-        data={daftar}
-        pesankosong="Belum ada barang. Tambahkan lewat form di atas."
+        data={hasil.data}
+        pesankosong={
+          daftar.length === 0
+            ? "Belum ada barang. Tambahkan lewat form di atas."
+            : "Tidak ada barang yang cocok dengan pencarian."
+        }
       />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Paginasi
+          halaman={hasil.halaman}
+          totalHalaman={hasil.totalHalaman}
+          onPindah={pindahHalaman}
+        />
+        <Tombol varian="garis" type="button" onClick={kembalikanDataAwal}>
+          Kembalikan data awal
+        </Tombol>
+      </div>
 
       {akanDihapus && (
         <DialogKonfirmasi
@@ -148,5 +281,13 @@ export default function ManajemenBarang({ barangAwal }) {
         />
       )}
     </div>
+  );
+}
+
+export default function ManajemenBarang(props) {
+  return (
+    <Suspense fallback={<p className="text-slate-600">Memuat filter...</p>}>
+      <ManajemenBarangKonten {...props} />
+    </Suspense>
   );
 }
