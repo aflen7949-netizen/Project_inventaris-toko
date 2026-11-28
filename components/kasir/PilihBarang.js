@@ -9,19 +9,13 @@ export default function PilihBarang({ daftar }) {
   const { item, tambah } = useKeranjang();
 
   const k = kata.trim().toLowerCase();
-  const tampil = daftar.filter(
-    (b) => !k || b.nama.toLowerCase().includes(k) || b.kode.toLowerCase().includes(k)
-  );
+  const tampil = daftar.filter((b) => !k || b.nama.toLowerCase().includes(k) || b.kode.toLowerCase().includes(k));
 
   return (
     <div className="space-y-3">
       <label className="relative block">
         <span className="sr-only">Cari barang</span>
-        <Search
-          size={16}
-          className="absolute left-3 top-3 text-slate-400"
-          aria-hidden="true"
-        />
+        <Search size={16} className="absolute left-3 top-3 text-slate-400" aria-hidden="true" />
         <input
           type="search"
           value={kata}
@@ -59,9 +53,7 @@ export default function PilihBarang({ daftar }) {
         })}
       </ul>
 
-      {tampil.length === 0 && (
-        <p className="text-slate-500">Tidak ada barang yang cocok.</p>
-      )}
+      {tampil.length === 0 && <p className="text-slate-500">Tidak ada barang yang cocok.</p>}
     </div>
   );
 }

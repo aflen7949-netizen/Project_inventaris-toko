@@ -8,9 +8,7 @@ export default function KartuBarang({ barang }) {
 
   return (
     <article
-      className={`flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 ${
-        habis ? "opacity-60" : ""
-      }`}
+      className={`flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 ${habis ? "opacity-60" : ""}`}
     >
       <div className="flex items-start justify-between gap-2">
         <Package className="text-teal-700" aria-hidden="true" />
@@ -21,8 +19,7 @@ export default function KartuBarang({ barang }) {
         <h3 className="font-semibold">{nama}</h3>
       </div>
       <p className="mt-auto text-lg font-bold">
-        {formatRupiah(harga)}{" "}
-        <span className="text-sm font-normal text-slate-500">/ {satuan}</span>
+        {formatRupiah(harga)} <span className="text-sm font-normal text-slate-500">/ {satuan}</span>
       </p>
     </article>
   );

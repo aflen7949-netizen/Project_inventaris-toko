@@ -12,16 +12,13 @@ export function KeranjangProvider({ children }) {
 
   // useCallback: fungsi yang sama dipakai di setiap render (identitasnya stabil)
   const tambah = useCallback((barang) => dispatch({ type: "tambah", barang }), []);
-  const ubahJumlah = useCallback(
-    (id, jumlah) => dispatch({ type: "ubahJumlah", id, jumlah }),
-    []
-  );
+  const ubahJumlah = useCallback((id, jumlah) => dispatch({ type: "ubahJumlah", id, jumlah }), []);
   const hapus = useCallback((id) => dispatch({ type: "hapus", id }), []);
   const kosongkan = useCallback(() => dispatch({ type: "kosongkan" }), []);
 
   const nilai = useMemo(
     () => ({ item: state.item, ringkasan, tambah, ubahJumlah, hapus, kosongkan }),
-    [state.item, ringkasan, tambah, ubahJumlah, hapus, kosongkan]
+    [state.item, ringkasan, tambah, ubahJumlah, hapus, kosongkan],
   );
 
   return <KeranjangContext value={nilai}>{children}</KeranjangContext>;

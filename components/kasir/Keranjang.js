@@ -1,7 +1,35 @@
 "use client";
+import { useState } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { useKeranjang } from "@/context/KeranjangContext";
 import { formatRupiah } from "@/lib/format";
+
+function InputJumlah({ item, onUbah }) {
+  const [teks, setTeks] = useState(null);
+
+  function ubah(e) {
+    const nilai = e.target.value;
+    if (nilai === "") {
+      setTeks("");
+      return;
+    }
+    setTeks(null);
+    onUbah(item.id, nilai);
+  }
+
+  return (
+    <input
+      type="number"
+      min={1}
+      max={item.stok}
+      value={teks ?? item.jumlah}
+      onChange={ubah}
+      onBlur={() => setTeks(null)}
+      aria-label={`Jumlah ${item.nama}`}
+      className="w-14 rounded border border-slate-300 px-1 py-1 text-center"
+    />
+  );
+}
 
 export default function Keranjang() {
   const { item, ubahJumlah, hapus } = useKeranjang();
@@ -21,26 +49,20 @@ export default function Keranjang() {
           <div className="flex-1">
             <p className="font-medium">{i.nama}</p>
             <p className="text-sm text-slate-500">
-              {formatRupiah(i.harga)} × {i.jumlah} = {formatRupiah(i.harga * i.jumlah)}
+              {formatRupiah(i.harga)} x {i.jumlah} = {formatRupiah(i.harga * i.jumlah)}
             </p>
           </div>
           <button
+            type="button"
             onClick={() => ubahJumlah(i.id, i.jumlah - 1)}
             aria-label={`Kurangi ${i.nama}`}
             className="rounded border border-slate-300 p-1"
           >
             <Minus size={14} aria-hidden="true" />
           </button>
-          <input
-            type="number"
-            min={1}
-            max={i.stok}
-            value={i.jumlah}
-            onChange={(e) => ubahJumlah(i.id, e.target.value)}
-            aria-label={`Jumlah ${i.nama}`}
-            className="w-14 rounded border border-slate-300 px-1 py-1 text-center"
-          />
+          <InputJumlah item={i} onUbah={ubahJumlah} />
           <button
+            type="button"
             onClick={() => ubahJumlah(i.id, i.jumlah + 1)}
             disabled={i.jumlah >= i.stok}
             aria-label={`Tambah ${i.nama}`}
@@ -49,6 +71,7 @@ export default function Keranjang() {
             <Plus size={14} aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => hapus(i.id)}
             aria-label={`Hapus ${i.nama} dari keranjang`}
             className="rounded p-1 text-red-600 hover:bg-red-50"

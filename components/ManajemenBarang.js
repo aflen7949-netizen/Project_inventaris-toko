@@ -1,14 +1,7 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  Boxes,
-  PackageX,
-  Pencil,
-  Trash2,
-  TriangleAlert,
-  Wallet,
-} from "lucide-react";
+import { Boxes, PackageX, Pencil, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import FormBarang from "./FormBarang";
 import KontrolDaftar from "./KontrolDaftar";
 import Paginasi from "./Paginasi";
@@ -17,12 +10,7 @@ import DialogKonfirmasi from "./DialogKonfirmasi";
 import KartuStatistik from "./KartuStatistik";
 import LabelStok from "./LabelStok";
 import TabelData from "./TabelData";
-import {
-  ringkasanStok,
-  tambahBarang,
-  ubahBarang,
-  hapusBarang,
-} from "@/lib/barang";
+import { ringkasanStok, tambahBarang, ubahBarang, hapusBarang } from "@/lib/barang";
 import { formatRupiah } from "@/lib/format";
 import { PILIHAN_URUT, terapkanKueri } from "@/lib/kueri";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
@@ -62,20 +50,6 @@ function ManajemenBarangKonten({ barangAwal }) {
   const kataTunda = useDebounce(kueri.kata, 300);
   const kueriEfektif = { ...kueri, kata: kataTunda };
 
-  // Sinkronkan state jika URL berubah (misalnya navigasi Back/Forward browser)
-  useEffect(() => {
-    const dariUrl = bacaKueriDariParams(searchParams);
-    setKueri((lama) => {
-      const sama =
-        lama.kata === dariUrl.kata &&
-        lama.kategori === dariUrl.kategori &&
-        lama.urut === dariUrl.urut &&
-        lama.halaman === dariUrl.halaman &&
-        lama.perHalaman === dariUrl.perHalaman;
-      return sama ? lama : dariUrl;
-    });
-  }, [searchParams]);
-
   // Perbarui query string di URL berdasarkan state kueri yang sudah ter-debounce
   useEffect(() => {
     const params = new URLSearchParams();
@@ -112,10 +86,8 @@ function ManajemenBarangKonten({ barangAwal }) {
     document.title = `Inventaris (${daftar.length} barang)`;
   }, [daftar.length]);
 
-  const ubahKueri = (perubahan) =>
-    setKueri((lama) => ({ ...lama, ...perubahan, halaman: 1 }));
-  const pindahHalaman = (h) =>
-    setKueri((lama) => ({ ...lama, halaman: h }));
+  const ubahKueri = (perubahan) => setKueri((lama) => ({ ...lama, ...perubahan, halaman: 1 }));
+  const pindahHalaman = (h) => setKueri((lama) => ({ ...lama, halaman: h }));
 
   function kembalikanDataAwal() {
     setDaftar(barangAwal);
@@ -132,6 +104,22 @@ function ManajemenBarangKonten({ barangAwal }) {
       setDaftar((lama) => tambahBarang(lama, isian));
       setPesan(`${isian.nama} berhasil ditambahkan.`);
     }
+  }
+
+  function ubahStokCepat(barang, selisih) {
+    const stokBaru = Math.max(0, (Number(barang.stok) || 0) + selisih);
+    if (stokBaru === barang.stok) return;
+    setDaftar((lama) =>
+      ubahBarang(lama, barang.id, {
+        kode: barang.kode,
+        nama: barang.nama,
+        kategori: barang.kategori,
+        harga: barang.harga,
+        stok: stokBaru,
+        satuan: barang.satuan,
+      }),
+    );
+    setPesan(`Stok ${barang.nama} menjadi ${stokBaru}.`);
   }
 
   function konfirmasiHapus() {
@@ -154,7 +142,30 @@ function ManajemenBarangKonten({ barangAwal }) {
     {
       kunci: "stok",
       judul: "Stok",
-      tampil: (b) => <LabelStok stok={b.stok} />,
+      tampil: (b) => (
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => ubahStokCepat(b, -1)}
+            disabled={b.stok <= 0}
+            aria-label={`Kurangi stok ${b.nama}`}
+            className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            -
+          </button>
+
+          <LabelStok stok={b.stok} />
+
+          <button
+            type="button"
+            onClick={() => ubahStokCepat(b, 1)}
+            aria-label={`Tambah stok ${b.nama}`}
+            className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100"
+          >
+            +
+          </button>
+        </div>
+      ),
     },
     {
       kunci: "aksi",
@@ -185,28 +196,15 @@ function ManajemenBarangKonten({ barangAwal }) {
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KartuStatistik
-          label="Jenis barang"
-          nilai={ringkas.jumlahJenis}
-          ikon={Boxes}
-        />
-        <KartuStatistik
-          label="Nilai persediaan"
-          nilai={formatRupiah(ringkas.nilaiPersediaan)}
-          ikon={Wallet}
-        />
+        <KartuStatistik label="Jenis barang" nilai={ringkas.jumlahJenis} ikon={Boxes} />
+        <KartuStatistik label="Nilai persediaan" nilai={formatRupiah(ringkas.nilaiPersediaan)} ikon={Wallet} />
         <KartuStatistik
           label="Stok menipis"
           nilai={ringkas.menipis}
           ikon={TriangleAlert}
           peringatan={ringkas.menipis > 0}
         />
-        <KartuStatistik
-          label="Stok habis"
-          nilai={ringkas.habis}
-          ikon={PackageX}
-          peringatan={ringkas.habis > 0}
-        />
+        <KartuStatistik label="Stok habis" nilai={ringkas.habis} ikon={PackageX} peringatan={ringkas.habis > 0} />
       </div>
 
       <FormBarang
@@ -218,10 +216,7 @@ function ManajemenBarangKonten({ barangAwal }) {
       />
 
       {pesan && (
-        <p
-          role="status"
-          className="rounded-lg bg-emerald-50 px-4 py-2 text-emerald-800"
-        >
+        <p role="status" className="rounded-lg bg-emerald-50 px-4 py-2 text-emerald-800">
           {pesan}
         </p>
       )}
@@ -262,11 +257,7 @@ function ManajemenBarangKonten({ barangAwal }) {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Paginasi
-          halaman={hasil.halaman}
-          totalHalaman={hasil.totalHalaman}
-          onPindah={pindahHalaman}
-        />
+        <Paginasi halaman={hasil.halaman} totalHalaman={hasil.totalHalaman} onPindah={pindahHalaman} />
         <Tombol varian="garis" type="button" onClick={kembalikanDataAwal}>
           Kembalikan data awal
         </Tombol>
@@ -284,10 +275,15 @@ function ManajemenBarangKonten({ barangAwal }) {
   );
 }
 
+function ManajemenBarangDenganKey(props) {
+  const searchParams = useSearchParams();
+  return <ManajemenBarangKonten key={searchParams.toString()} {...props} />;
+}
+
 export default function ManajemenBarang(props) {
   return (
     <Suspense fallback={<p className="text-slate-600">Memuat filter...</p>}>
-      <ManajemenBarangKonten {...props} />
+      <ManajemenBarangDenganKey {...props} />
     </Suspense>
   );
 }

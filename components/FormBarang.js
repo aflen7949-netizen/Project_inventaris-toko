@@ -38,7 +38,7 @@ export default function FormBarang({ nilaiAwal, daftar, onSimpan, onBatal }) {
           harga: String(nilaiAwal.harga),
           stok: String(nilaiAwal.stok),
         }
-      : KOSONG
+      : KOSONG,
   );
   const [galat, setGalat] = useState({});
   const modeEdit = Boolean(nilaiAwal);
@@ -63,10 +63,7 @@ export default function FormBarang({ nilaiAwal, daftar, onSimpan, onBatal }) {
     if (!modeEdit) setIsian(KOSONG);
   }
 
-  const kelasInput = (nama) =>
-    `rounded-lg border px-3 py-2 ${
-      galat[nama] ? "border-red-500" : "border-slate-300"
-    }`;
+  const kelasInput = (nama) => `rounded-lg border px-3 py-2 ${galat[nama] ? "border-red-500" : "border-slate-300"}`;
 
   const aria = (nama) => ({
     "aria-invalid": Boolean(galat[nama]),
@@ -79,9 +76,7 @@ export default function FormBarang({ nilaiAwal, daftar, onSimpan, onBatal }) {
       noValidate
       className="grid gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-2"
     >
-      <h2 className="text-lg font-bold sm:col-span-2">
-        {modeEdit ? `Edit ${nilaiAwal.nama}` : "Tambah barang"}
-      </h2>
+      <h2 className="text-lg font-bold sm:col-span-2">{modeEdit ? `Edit ${nilaiAwal.nama}` : "Tambah barang"}</h2>
 
       <Kolom id="kode" label="Kode" galat={galat.kode}>
         <input
@@ -162,9 +157,7 @@ export default function FormBarang({ nilaiAwal, daftar, onSimpan, onBatal }) {
       </Kolom>
 
       <div className="flex gap-2 sm:col-span-2">
-        <Tombol type="submit">
-          {modeEdit ? "Simpan perubahan" : "Tambah barang"}
-        </Tombol>
+        <Tombol type="submit">{modeEdit ? "Simpan perubahan" : "Tambah barang"}</Tombol>
         {modeEdit && (
           <Tombol type="button" varian="garis" onClick={onBatal}>
             Batal

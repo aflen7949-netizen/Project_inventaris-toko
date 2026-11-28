@@ -15,10 +15,7 @@ export default function JumlahKategori() {
   return (
     <div className="flex flex-wrap gap-2 text-sm">
       {Object.entries(hitungan).map(([kat, jml]) => (
-        <span
-          key={kat}
-          className="rounded-full bg-slate-100 px-3 py-1 text-slate-700"
-        >
+        <span key={kat} className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">
           {kat}: <strong>{jml}</strong>
         </span>
       ))}

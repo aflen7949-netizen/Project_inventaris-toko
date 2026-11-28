@@ -2,12 +2,7 @@
 import { terapkanKueri } from "../lib/kueri.js";
 import { daftarBarang as d } from "../lib/data-barang.js";
 
-const ringkas = (r) => [
-  r.total,
-  r.totalHalaman,
-  r.halaman,
-  r.data.map((b) => b.nama).join(", "),
-];
+const ringkas = (r) => [r.total, r.totalHalaman, r.halaman, r.data.map((b) => b.nama).join(", ")];
 
 console.log(ringkas(terapkanKueri(d)));
 console.log(ringkas(terapkanKueri(d, { halaman: 3 })));

@@ -13,9 +13,7 @@ export default function Penghitung({ awal = 0, langkah = 1 }) {
       >
         -
       </button>
-      <span className="w-10 text-center text-lg font-bold tabular-nums">
-        {jumlah}
-      </span>
+      <span className="w-10 text-center text-lg font-bold tabular-nums">{jumlah}</span>
       <button
         className="h-9 w-9 rounded-lg bg-teal-700 font-bold text-white"
         onClick={() => setJumlah((j) => j + langkah)}
