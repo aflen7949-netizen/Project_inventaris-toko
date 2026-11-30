@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Boxes, PackageX, Pencil, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import FormBarang from "./FormBarang";
@@ -13,6 +14,7 @@ import TabelData from "./TabelData";
 import { ringkasanStok, tambahBarang, ubahBarang, hapusBarang } from "@/lib/barang";
 import { formatRupiah } from "@/lib/format";
 import { PILIHAN_URUT, terapkanKueri } from "@/lib/kueri";
+import { NAMA_TOKO } from "@/lib/toko";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useDebounce } from "@/hooks/useDebounce";
 
@@ -37,6 +39,22 @@ function bacaKueriDariParams(searchParams) {
   return { kata, kategori, urut, halaman, perHalaman };
 }
 
+function buatQueryString(kueri) {
+  const params = new URLSearchParams();
+  if (kueri.kata.trim()) params.set("kata", kueri.kata.trim());
+  if (kueri.kategori) params.set("kategori", kueri.kategori);
+  if (kueri.urut && kueri.urut !== "nama-naik") {
+    params.set("urut", kueri.urut);
+  }
+  if (kueri.halaman > 1) {
+    params.set("halaman", String(kueri.halaman));
+  }
+  if (kueri.perHalaman !== 5) {
+    params.set("perHalaman", String(kueri.perHalaman));
+  }
+  return params.toString();
+}
+
 function ManajemenBarangKonten({ barangAwal }) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -46,44 +64,42 @@ function ManajemenBarangKonten({ barangAwal }) {
   const [akanDihapus, setAkanDihapus] = useState(null);
   const [pesan, setPesan] = useState("");
   const [kueri, setKueri] = useState(() => bacaKueriDariParams(searchParams));
+  const [qsLama, setQsLama] = useState(() => searchParams.toString());
+
+  const qsSekarang = searchParams.toString();
+  if (qsSekarang !== qsLama) {
+    setQsLama(qsSekarang);
+    setKueri(bacaKueriDariParams(searchParams));
+  }
 
   const kataTunda = useDebounce(kueri.kata, 300);
-  const kueriEfektif = { ...kueri, kata: kataTunda };
+  const { kategori, urut, halaman, perHalaman } = kueri;
 
   // Perbarui query string di URL berdasarkan state kueri yang sudah ter-debounce
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (kueriEfektif.kata.trim()) params.set("kata", kueriEfektif.kata.trim());
-    if (kueriEfektif.kategori) params.set("kategori", kueriEfektif.kategori);
-    if (kueriEfektif.urut && kueriEfektif.urut !== "nama-naik") {
-      params.set("urut", kueriEfektif.urut);
+    const qs = buatQueryString({
+      kata: kataTunda,
+      kategori,
+      urut,
+      halaman,
+      perHalaman,
+    });
+    if (qs !== qsSekarang) {
+      router.replace(qs ? `?${qs}` : "/barang", { scroll: false });
     }
-    if (kueriEfektif.halaman > 1) {
-      params.set("halaman", String(kueriEfektif.halaman));
-    }
-    if (kueriEfektif.perHalaman !== 5) {
-      params.set("perHalaman", String(kueriEfektif.perHalaman));
-    }
-
-    const qs = params.toString();
-    const target = qs ? `?${qs}` : "?";
-    if (window.location.search !== (qs ? `?${qs}` : "")) {
-      router.replace(target, { scroll: false });
-    }
-  }, [
-    kueriEfektif.kata,
-    kueriEfektif.kategori,
-    kueriEfektif.urut,
-    kueriEfektif.halaman,
-    kueriEfektif.perHalaman,
-    router,
-  ]);
+  }, [kataTunda, kategori, urut, halaman, perHalaman, qsSekarang, router]);
 
   const ringkas = ringkasanStok(daftar);
-  const hasil = terapkanKueri(daftar, kueriEfektif);
+  const hasil = terapkanKueri(daftar, {
+    kata: kataTunda,
+    kategori,
+    urut,
+    halaman,
+    perHalaman,
+  });
 
   useEffect(() => {
-    document.title = `Inventaris (${daftar.length} barang)`;
+    document.title = `Barang (${daftar.length}) | ${NAMA_TOKO}`;
   }, [daftar.length]);
 
   const ubahKueri = (perubahan) => setKueri((lama) => ({ ...lama, ...perubahan, halaman: 1 }));
@@ -131,7 +147,15 @@ function ManajemenBarangKonten({ barangAwal }) {
 
   const kolom = [
     { kunci: "kode", judul: "Kode" },
-    { kunci: "nama", judul: "Nama barang" },
+    {
+      kunci: "nama",
+      judul: "Nama barang",
+      tampil: (b) => (
+        <Link href={`/barang/${b.id}`} className="font-medium text-teal-700 hover:underline">
+          {b.nama}
+        </Link>
+      ),
+    },
     { kunci: "kategori", judul: "Kategori" },
     {
       kunci: "harga",
@@ -197,14 +221,23 @@ function ManajemenBarangKonten({ barangAwal }) {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KartuStatistik label="Jenis barang" nilai={ringkas.jumlahJenis} ikon={Boxes} />
-        <KartuStatistik label="Nilai persediaan" nilai={formatRupiah(ringkas.nilaiPersediaan)} ikon={Wallet} />
+        <KartuStatistik
+          label="Nilai persediaan"
+          nilai={formatRupiah(ringkas.nilaiPersediaan)}
+          ikon={Wallet}
+        />
         <KartuStatistik
           label="Stok menipis"
           nilai={ringkas.menipis}
           ikon={TriangleAlert}
           peringatan={ringkas.menipis > 0}
         />
-        <KartuStatistik label="Stok habis" nilai={ringkas.habis} ikon={PackageX} peringatan={ringkas.habis > 0} />
+        <KartuStatistik
+          label="Stok habis"
+          nilai={ringkas.habis}
+          ikon={PackageX}
+          peringatan={ringkas.habis > 0}
+        />
       </div>
 
       <FormBarang
@@ -257,7 +290,11 @@ function ManajemenBarangKonten({ barangAwal }) {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Paginasi halaman={hasil.halaman} totalHalaman={hasil.totalHalaman} onPindah={pindahHalaman} />
+        <Paginasi
+          halaman={hasil.halaman}
+          totalHalaman={hasil.totalHalaman}
+          onPindah={pindahHalaman}
+        />
         <Tombol varian="garis" type="button" onClick={kembalikanDataAwal}>
           Kembalikan data awal
         </Tombol>
@@ -275,15 +312,10 @@ function ManajemenBarangKonten({ barangAwal }) {
   );
 }
 
-function ManajemenBarangDenganKey(props) {
-  const searchParams = useSearchParams();
-  return <ManajemenBarangKonten key={searchParams.toString()} {...props} />;
-}
-
 export default function ManajemenBarang(props) {
   return (
     <Suspense fallback={<p className="text-slate-600">Memuat filter...</p>}>
-      <ManajemenBarangDenganKey {...props} />
+      <ManajemenBarangKonten {...props} />
     </Suspense>
   );
 }
