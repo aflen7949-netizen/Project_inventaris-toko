@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { panggilApi } from "@/lib/klien-api";
 import { useKeranjang } from "@/context/KeranjangContext";
 import { kurangiStok } from "@/lib/keranjang";
 import PilihBarang from "./PilihBarang";
@@ -10,24 +10,27 @@ import FormPembayaran from "./FormPembayaran";
 import Struk from "./Struk";
 
 export default function Kasir({ barangAwal }) {
-  // Kunci yang sama dengan halaman Barang: stok yang terjual ikut berkurang di sana
-  const [daftar, setDaftar] = useLocalStorage("inventaris:barang", barangAwal);
+  const [daftar, setDaftar] = useState(barangAwal);
   const [struk, setStruk] = useState(null);
+  const [galat, setGalat] = useState("");
   const { item, ringkasan, kosongkan } = useKeranjang();
 
-  function bayar(isian) {
-    setDaftar((lama) => kurangiStok(lama, item));
-    setStruk({
-      nomor: `TRX-${Date.now().toString().slice(-6)}`,
-      waktu: new Date().toLocaleString("id-ID"),
-      pelanggan: isian.pelanggan || "Umum",
-      metode: isian.metode,
-      item,
-      ...ringkasan,
-      bayar: isian.metode === "tunai" ? isian.bayar : ringkasan.total,
-      kembalian: isian.metode === "tunai" ? isian.bayar - ringkasan.total : 0,
+  async function bayar(isian) {
+    setGalat("");
+    const { ok, data } = await panggilApi("/api/transaksi", "POST", {
+      item: item.map((i) => ({ id: i.id, jumlah: i.jumlah })),
+      ...isian,
     });
+
+    if (!ok) {
+      setGalat(data?.pesan ?? "Transaksi gagal.");
+      return false;
+    }
+
+    setDaftar((lama) => kurangiStok(lama, item));
+    setStruk({ ...data, waktu: new Date(data.waktu).toLocaleString("id-ID") });
     kosongkan();
+    return true;
   }
 
   if (struk) return <Struk data={struk} onSelesai={() => setStruk(null)} />;
@@ -47,6 +50,11 @@ export default function Kasir({ barangAwal }) {
         </h2>
         <Keranjang />
         <RingkasanBelanja />
+        {galat && (
+          <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-red-800">
+            {galat}
+          </p>
+        )}
         <FormPembayaran total={ringkasan.total} nonaktif={item.length === 0} onBayar={bayar} />
       </section>
     </div>

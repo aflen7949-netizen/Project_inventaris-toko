@@ -1,8 +1,9 @@
 "use client";
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export default function NavLink({ href, children }) {
+function NavLinkIsi({ href, children }) {
   const pathname = usePathname();
   // "/barang" aktif di /barang dan /barang/12, tetapi "/kasir" TIDAK aktif di /kasirr
   const aktif = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
@@ -11,11 +12,30 @@ export default function NavLink({ href, children }) {
     <Link
       href={href}
       aria-current={aktif ? "page" : undefined}
-      className={`rounded px-2 py-1 ${
-        aktif ? "bg-teal-700 text-white" : "hover:text-teal-300"
-      }`}
+      className={
+        aktif
+          ? "rounded-lg bg-teal-700 px-3 py-1.5 text-sm font-medium text-white"
+          : "rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+      }
     >
       {children}
     </Link>
+  );
+}
+
+export default function NavLink({ href, children }) {
+  return (
+    <Suspense
+      fallback={
+        <Link
+          href={href}
+          className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+        >
+          {children}
+        </Link>
+      }
+    >
+      <NavLinkIsi href={href}>{children}</NavLinkIsi>
+    </Suspense>
   );
 }

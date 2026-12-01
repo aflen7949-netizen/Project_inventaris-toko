@@ -3,7 +3,7 @@ import { useFetch } from "@/hooks/useFetch";
 import ManajemenBarang from "./ManajemenBarang";
 import Tombol from "./Tombol";
 
-export default function HalamanBarang({ sumber = "/data/barang.json" }) {
+export default function HalamanBarang({ sumber = "/api/barang" }) {
   const { data, memuat, galat, muatUlang } = useFetch(sumber);
 
   if (memuat) {

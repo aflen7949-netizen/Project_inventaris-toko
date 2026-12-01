@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
-body {
-  font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+/* Font utama dari next/font (variabel --font-inter di <html>), dengan cadangan font sistem */
+@theme {
+  --font-sans: var(--font-inter), system-ui, "Segoe UI", Roboto, Arial, sans-serif;
 }

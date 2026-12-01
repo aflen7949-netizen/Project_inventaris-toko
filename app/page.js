@@ -2,12 +2,20 @@ import Link from "next/link";
 import { Boxes, PackageX, TriangleAlert, Wallet } from "lucide-react";
 import KartuStatistik from "@/components/KartuStatistik";
 import LabelStok from "@/components/LabelStok";
-import { daftarBarang } from "@/lib/data-barang";
+import { ambilBarangTercache } from "@/lib/data-barang-server";
 import { ringkasanStok, statusStok } from "@/lib/barang";
 import { formatRupiah } from "@/lib/format";
 import { NAMA_TOKO } from "@/lib/toko";
+import { ambilSemuaBarang } from "@/lib/repo-barang";
 
-export default function Beranda() {
+export const metadata = {
+  description:
+    "Ringkasan persediaan Toko Maju Jaya: nilai persediaan, stok menipis, dan stok habis.",
+};
+
+// Server Component async: data dibaca langsung di server, lalu di-cache ("use cache" di ambilBarangTercache).
+export default async function Beranda() {
+  const daftarBarang = await ambilBarangTercache();
   const ringkas = ringkasanStok(daftarBarang);
   const perluDiisi = daftarBarang
     .filter((b) => statusStok(b.stok) !== "tersedia")
@@ -17,11 +25,17 @@ export default function Beranda() {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Selamat datang di {NAMA_TOKO}</h1>
-        <p className="text-slate-600">Ringkasan persediaan dari data awal di server.</p>
+        <p className="text-slate-600">
+          Ringkasan persediaan dari data di server.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <KartuStatistik label="Jenis barang" nilai={ringkas.jumlahJenis} ikon={Boxes} />
+        <KartuStatistik
+          label="Jenis barang"
+          nilai={ringkas.jumlahJenis}
+          ikon={Boxes}
+        />
         <KartuStatistik
           label="Nilai persediaan"
           nilai={formatRupiah(ringkas.nilaiPersediaan)}
@@ -47,8 +61,14 @@ export default function Beranda() {
         </h2>
         <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
           {perluDiisi.map((b) => (
-            <li key={b.id} className="flex items-center justify-between px-4 py-3">
-              <Link href={`/barang/${b.id}`} className="font-medium text-teal-700 hover:underline">
+            <li
+              key={b.id}
+              className="flex items-center justify-between px-4 py-3"
+            >
+              <Link
+                href={`/barang/${b.id}`}
+                className="font-medium text-teal-700 hover:underline"
+              >
                 {b.nama}
               </Link>
               <LabelStok stok={b.stok} />

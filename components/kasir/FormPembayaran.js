@@ -1,4 +1,5 @@
 "use client";
+
 import { useMemo } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,24 +11,30 @@ const AWAL = { pelanggan: "", metode: "tunai", bayar: "" };
 
 export default function FormPembayaran({ total, nonaktif, onBayar }) {
   const skema = useMemo(() => buatSkemaPembayaran(total), [total]);
+
   const {
     register,
     handleSubmit,
     control,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(skema), defaultValues: AWAL });
+  } = useForm({
+    resolver: zodResolver(skema),
+    defaultValues: AWAL,
+  });
 
-  // useWatch: membaca nilai kolom secara langsung untuk tampilan (kembalian, kolom bayar)
   const metode = useWatch({ control, name: "metode" });
   const bayar = Number(useWatch({ control, name: "bayar" })) || 0;
 
-  function kirim(data) {
-    onBayar(data); // data sudah lolos validasi Zod; bayar sudah berupa angka
-    reset(AWAL);
+  async function kirim(data) {
+    const berhasil = await onBayar(data);
+    if (berhasil !== false) reset(AWAL);
   }
 
-  const kelas = (galat) => `w-full rounded-lg border px-3 py-2 ${galat ? "border-red-500" : "border-slate-300"}`;
+  const kelas = (galat) =>
+    `w-full rounded-lg border px-3 py-2 ${
+      galat ? "border-red-500" : "border-slate-300"
+    }`;
 
   return (
     <form
@@ -45,7 +52,9 @@ export default function FormPembayaran({ total, nonaktif, onBayar }) {
           className={kelas(errors.pelanggan)}
           aria-invalid={Boolean(errors.pelanggan)}
         />
-        {errors.pelanggan && <p className="text-sm text-red-700">{errors.pelanggan.message}</p>}
+        {errors.pelanggan && (
+          <p className="text-sm text-red-700">{errors.pelanggan.message}</p>
+        )}
       </div>
 
       <fieldset>

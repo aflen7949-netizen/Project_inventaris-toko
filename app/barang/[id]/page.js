@@ -1,27 +1,38 @@
-import { Suspense } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import LabelStok from "@/components/LabelStok";
 import TombolKembali from "@/components/TombolKembali";
-import { daftarBarang } from "@/lib/data-barang";
+import { ambilBarangTercache } from "@/lib/data-barang-server";
 import { barangSekategori, cariBarang } from "@/lib/barang";
 import { formatRupiah } from "@/lib/format";
-import MemuatDetail from "./loading";
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const daftarBarang = await ambilBarangTercache();
   return daftarBarang.map((b) => ({ id: String(b.id) }));
 }
 
+const GAMBAR_KATEGORI = {
+  "Alat Tulis": "/gambar/kategori/alat-tulis.png",
+  Makanan: "/gambar/kategori/makanan.png",
+  Minuman: "/gambar/kategori/minuman.png",
+  Kebersihan: "/gambar/kategori/kebersihan.png",
+};
+
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const barang = cariBarang(daftarBarang, id);
-  return { title: barang ? barang.nama : "Barang tidak ditemukan" };
+  const barang = cariBarang(await ambilBarangTercache(), id);
+  if (!barang) return { title: "Barang tidak ditemukan" };
+  return {
+    title: barang.nama,
+    description: `${barang.nama} (${barang.kode}), kategori ${barang.kategori}, stok ${barang.stok} ${barang.satuan}.`,
+  };
 }
 
-async function KontenDetailBarang({ params }) {
+export default async function DetailBarang({ params }) {
   const { id } = await params;
+  const daftarBarang = await ambilBarangTercache();
   const barang = cariBarang(daftarBarang, id);
-
   if (!barang) notFound();
 
   const serupa = barangSekategori(daftarBarang, barang);
@@ -36,9 +47,21 @@ async function KontenDetailBarang({ params }) {
   return (
     <article className="space-y-6">
       <TombolKembali />
-      <div>
-        <p className="text-sm text-slate-500">Barang #{barang.id}</p>
-        <h1 className="text-2xl font-bold">{barang.nama}</h1>
+
+      <div className="flex flex-wrap items-center gap-5">
+        {GAMBAR_KATEGORI[barang.kategori] && (
+          <Image
+            src={GAMBAR_KATEGORI[barang.kategori]}
+            alt={`Ilustrasi kategori ${barang.kategori}`}
+            width={160}
+            height={120}
+            className="rounded-xl border border-slate-200"
+          />
+        )}
+        <div>
+          <p className="text-sm text-slate-500">Barang #{barang.id}</p>
+          <h1 className="text-2xl font-bold">{barang.nama}</h1>
+        </div>
       </div>
 
       <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-slate-200 bg-white p-5 sm:grid-cols-[12rem_1fr]">
@@ -68,13 +91,5 @@ async function KontenDetailBarang({ params }) {
         </ul>
       </section>
     </article>
-  );
-}
-
-export default function DetailBarang({ params }) {
-  return (
-    <Suspense fallback={<MemuatDetail />}>
-      <KontenDetailBarang params={params} />
-    </Suspense>
   );
 }
