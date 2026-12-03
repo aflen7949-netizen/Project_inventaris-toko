@@ -4,21 +4,29 @@ import { mkdtemp, mkdir, copyFile, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 
+vi.mock("server-only", () => ({}));
+
 vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
   cacheTag: vi.fn(),
   cacheLife: vi.fn(),
 }));
 
+const mockAmbilSesi = vi.fn();
+vi.mock("@/lib/sesi", () => ({
+  ambilSesi: () => mockAmbilSesi(),
+}));
+
 import { revalidateTag } from "next/cache";
 import { GET as daftarGET, POST } from "@/app/api/barang/route";
-import { GET, PUT, DELETE } from "@/app/api/barang/[id]/route";
+import { GET, PATCH, DELETE } from "@/app/api/barang/[id]/route";
 import { POST as bayarPOST } from "@/app/api/transaksi/route";
 
 const AKAR_PROYEK = process.cwd();
 let folderUji;
 
 beforeEach(async () => {
+  mockAmbilSesi.mockResolvedValue({ nama: "admin", peran: "admin" });
   folderUji = await mkdtemp(path.join(os.tmpdir(), "inventaris-"));
   await mkdir(path.join(folderUji, "data"));
   await copyFile(
@@ -121,21 +129,20 @@ describe("POST /api/barang", () => {
 });
 
 describe("/api/barang/[id]", () => {
-  it("GET 200 dan 404", async () => {
+  it("GET 200, 404, dan 400 untuk id tidak valid", async () => {
     expect((await GET(minta("/api/barang/12"), konteks(12))).status).toBe(200);
     expect((await GET(minta("/api/barang/99"), konteks(99))).status).toBe(404);
     expect((await GET(minta("/api/barang/abc"), konteks("abc"))).status).toBe(
-      404
+      400
     );
   });
 
-  it("PUT 200 mengubah data; boleh memakai kodenya sendiri", async () => {
-    const res = await PUT(
-      minta("/api/barang/12", "PUT", {
-        ...BARU,
+  it("PATCH 200 mengubah data; boleh memakai kodenya sendiri", async () => {
+    const res = await PATCH(
+      minta("/api/barang/12", "PATCH", {
         kode: "KBR-003",
         nama: "Sabun Cuci Piring",
-        stok: "5",
+        stok: 5,
       }),
       konteks(12)
     );
@@ -143,32 +150,37 @@ describe("/api/barang/[id]", () => {
     expect(await res.json()).toMatchObject({ id: 12, stok: 5 });
   });
 
-  it("PUT 409 bila memakai kode barang lain, 404 bila id tidak ada", async () => {
+  it("PATCH 409 bila memakai kode barang lain, 404 bila id tidak ada", async () => {
     expect(
       (
-        await PUT(
-          minta("/api/barang/12", "PUT", { ...BARU, kode: "ATK-001" }),
+        await PATCH(
+          minta("/api/barang/12", "PATCH", { kode: "ATK-001" }),
           konteks(12)
         )
       ).status
     ).toBe(409);
-    expect((await PUT(minta("/api/barang/99", "PUT", BARU), konteks(99))).status).toBe(
-      404
-    );
+    expect(
+      (await PATCH(minta("/api/barang/99", "PATCH", { stok: 5 }), konteks(99)))
+        .status
+    ).toBe(404);
   });
 
-  it("PUT 400 untuk body yang bukan JSON", async () => {
-    const res = await PUT(minta("/api/barang/12", "PUT", "halo"), konteks(12));
+  it("PATCH 400 untuk body yang bukan JSON", async () => {
+    const res = await PATCH(
+      minta("/api/barang/12", "PATCH", "halo"),
+      konteks(12)
+    );
     expect(res.status).toBe(400);
   });
 
-  it("DELETE 204 tanpa isi, lalu 404", async () => {
+  it("DELETE 200 mengembalikan barang terhapus, lalu 404", async () => {
     const res = await DELETE(minta("/api/barang/12", "DELETE"), konteks(12));
-    expect(res.status).toBe(204);
-    expect(await res.text()).toBe("");
-    expect((await DELETE(minta("/api/barang/12", "DELETE"), konteks(12))).status).toBe(
-      404
-    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.dihapus).toMatchObject({ id: 12 });
+    expect(
+      (await DELETE(minta("/api/barang/12", "DELETE"), konteks(12))).status
+    ).toBe(404);
   });
 });
 

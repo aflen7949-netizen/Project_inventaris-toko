@@ -1,70 +1,75 @@
 import { revalidateTag } from "next/cache";
 import { ambilSemuaBarang, simpanSemuaBarang } from "@/lib/repo-barang";
 import { TAG_BARANG } from "@/lib/data-barang-server";
-import { parseId, ubahBarang, hapusBarang } from "@/lib/barang";
+import { ubahBarang, hapusBarang, cariBarang } from "@/lib/barang";
 import { skemaBarang, galatPerKolom } from "@/lib/skema";
-import { gagal, bacaJson } from "@/lib/respons";
+import { gagal, bacaJson, wajibAdmin } from "@/lib/respons";
+import { ambilSesi } from "@/lib/sesi";
 
-const tidakDidukung = () => gagal(405, "Metode tidak diizinkan.");
-export const PATCH = tidakDidukung;
-export const POST = tidakDidukung;
+const skemaUbahBarang = skemaBarang.partial();
 
-// GET /api/barang/:id -> 200 barang | 404
-export async function GET(_request, konteks) {
-  const id = parseId((await konteks.params).id);
-  if (!id) return gagal(404, "Barang tidak ditemukan.");
+// GET /api/barang/1 -> 200 barang | 400 | 404
+export async function GET(_, context) {
+  const { id } = await context.params;
+  if (!/^\d+$/.test(id)) return gagal(400, "ID barang harus berupa angka.");
 
   const daftar = await ambilSemuaBarang();
-  const barang = daftar.find((b) => b.id === id);
-  if (!barang) return gagal(404, "Barang tidak ditemukan.");
+  const barang = cariBarang(daftar, id);
+  if (!barang) return gagal(404, `Barang dengan id ${id} tidak ditemukan.`);
 
   return Response.json(barang);
 }
 
-// PUT /api/barang/:id body: { kode, nama, kategori, harga, stok, satuan } -> 200 | 400 | 404 | 409
-export async function PUT(request, konteks) {
-  const id = parseId((await konteks.params).id);
-  if (!id) return gagal(404, "Barang tidak ditemukan.");
+// PATCH /api/barang/1 body sebagian kolom -> 200 barang | 400 | 401 | 404 | 409
+export async function PATCH(request, context) {
+  const tolak = await wajibAdmin(ambilSesi); // 401 bila belum masuk
+  if (tolak) return tolak;
 
-  const daftar = await ambilSemuaBarang();
-  if (!daftar.some((b) => b.id === id)) {
-    return gagal(404, "Barang tidak ditemukan.");
-  }
+  const { id } = await context.params;
+  if (!/^\d+$/.test(id)) return gagal(400, "ID barang harus berupa angka.");
 
   const isian = await bacaJson(request);
   if (!isian) return gagal(400, "Body harus berupa JSON.");
 
-  const hasil = skemaBarang.safeParse(isian);
+  const hasil = skemaUbahBarang.safeParse(isian);
   if (!hasil.success) {
-    return gagal(400, "Data barang tidak valid.", galatPerKolom(hasil));
+    return gagal(400, "Data ubahan tidak valid.", galatPerKolom(hasil));
   }
-
-  if (daftar.some((b) => b.kode === hasil.data.kode && b.id !== id)) {
-    return gagal(409, `Kode ${hasil.data.kode} sudah dipakai barang lain.`, {
-      kode: "Kode sudah dipakai barang lain.",
-    });
-  }
-
-  const baru = ubahBarang(daftar, id, hasil.data);
-  await simpanSemuaBarang(baru);
-  revalidateTag(TAG_BARANG, { expire: 0 });
-
-  return Response.json(baru.find((b) => b.id === id));
-}
-
-// DELETE /api/barang/:id -> 204 tanpa isi | 404
-export async function DELETE(_request, konteks) {
-  const id = parseId((await konteks.params).id);
-  if (!id) return gagal(404, "Barang tidak ditemukan.");
 
   const daftar = await ambilSemuaBarang();
-  if (!daftar.some((b) => b.id === id)) {
-    return gagal(404, "Barang tidak ditemukan.");
+  const lama = cariBarang(daftar, id);
+  if (!lama) return gagal(404, `Barang dengan id ${id} tidak ditemukan.`);
+
+  if (
+    hasil.data.kode &&
+    daftar.some((b) => b.kode === hasil.data.kode && b.id !== lama.id)
+  ) {
+    return gagal(
+      409,
+      `Kode ${hasil.data.kode} sudah dipakai barang lain.`,
+      { kode: "Kode sudah dipakai barang lain." }
+    );
   }
 
-  const baru = hapusBarang(daftar, id);
+  const baru = ubahBarang(daftar, lama.id, hasil.data);
   await simpanSemuaBarang(baru);
   revalidateTag(TAG_BARANG, { expire: 0 });
+  return Response.json(cariBarang(baru, lama.id));
+}
 
-  return new Response(null, { status: 204 });
+// DELETE /api/barang/1 -> 200 { dihapus: barang } | 400 | 401 | 404
+export async function DELETE(_, context) {
+  const tolak = await wajibAdmin(ambilSesi); // 401 bila belum masuk
+  if (tolak) return tolak;
+
+  const { id } = await context.params;
+  if (!/^\d+$/.test(id)) return gagal(400, "ID barang harus berupa angka.");
+
+  const daftar = await ambilSemuaBarang();
+  const lama = cariBarang(daftar, id);
+  if (!lama) return gagal(404, `Barang dengan id ${id} tidak ditemukan.`);
+
+  await simpanSemuaBarang(hapusBarang(daftar, lama.id));
+  revalidateTag(TAG_BARANG, { expire: 0 });
+  return Response.json({ dihapus: lama });
 }

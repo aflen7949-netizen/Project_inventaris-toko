@@ -3,11 +3,15 @@ import { ambilSemuaBarang, simpanSemuaBarang } from "@/lib/repo-barang";
 import { TAG_BARANG } from "@/lib/data-barang-server";
 import { hitungRingkasan, kurangiStok } from "@/lib/keranjang";
 import { buatSkemaPembayaran, galatPerKolom } from "@/lib/skema";
-import { gagal, bacaJson } from "@/lib/respons";
+import { gagal, bacaJson, wajibAdmin } from "@/lib/respons";
+import { ambilSesi } from "@/lib/sesi";
 
 // POST /api/transaksi
-// body: { item: [{ id, jumlah }], pelanggan, metode, bayar } -> 201 struk | 400 | 404 | 409
+// body: { item: [{ id, jumlah }], pelanggan, metode, bayar } -> 201 struk | 400 | 401 | 404 | 409
 export async function POST(request) {
+  const tolak = await wajibAdmin(ambilSesi);
+  if (tolak) return tolak;
+
   const isian = await bacaJson(request);
   if (!isian || !Array.isArray(isian.item) || isian.item.length === 0) {
     return gagal(400, "Keranjang kosong atau format tidak sah.");

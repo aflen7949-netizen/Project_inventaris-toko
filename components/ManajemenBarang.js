@@ -1,90 +1,103 @@
 "use client";
-import { useEffect, useState } from "react";
+
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { Boxes, Minus, PackageX, Pencil, Plus, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Boxes, PackageX, Pencil, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import FormBarang from "./FormBarang";
 import KontrolDaftar from "./KontrolDaftar";
 import Paginasi from "./Paginasi";
+import Tombol from "./Tombol";
 import DialogKonfirmasi from "./DialogKonfirmasi";
 import KartuStatistik from "./KartuStatistik";
 import LabelStok from "./LabelStok";
 import TabelData from "./TabelData";
 import { ringkasanStok } from "@/lib/barang";
 import { formatRupiah } from "@/lib/format";
-import { terapkanKueri } from "@/lib/kueri";
-import { NAMA_TOKO } from "@/lib/toko";
+import { PILIHAN_URUT, terapkanKueri } from "@/lib/kueri";
 import { panggilApi } from "@/lib/klien-api";
+import { NAMA_TOKO } from "@/lib/toko";
 import { useDebounce } from "@/hooks/useDebounce";
 
-const KUERI_AWAL = { kata: "", kategori: "", urut: "nama-naik", halaman: 1 };
 const OPSI_PER_HALAMAN = [5, 10, 20];
+const KUERI_AWAL = {
+  kata: "",
+  kategori: "",
+  urut: "nama-naik",
+  halaman: 1,
+  perHalaman: 5,
+};
 
-export default function ManajemenBarang({ barangAwal = [] }) {
-  const [daftar, setDaftar] = useState(Array.isArray(barangAwal) ? barangAwal : []);
+function bacaKueriDariParams(searchParams) {
+  const kata = searchParams.get("kata") ?? "";
+  const kategori = searchParams.get("kategori") ?? "";
+  const urutRaw = searchParams.get("urut") ?? "nama-naik";
+  const urut = PILIHAN_URUT[urutRaw] ? urutRaw : "nama-naik";
+  const halaman = Math.max(1, Number(searchParams.get("halaman") ?? "1") || 1);
+  const perRaw = Number(searchParams.get("perHalaman") ?? "5");
+  const perHalaman = OPSI_PER_HALAMAN.includes(perRaw) ? perRaw : 5;
+
+  return { kata, kategori, urut, halaman, perHalaman };
+}
+
+function ManajemenBarangKonten({ barangAwal }) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  const [daftar, setDaftar] = useState(barangAwal);
   const [diedit, setDiedit] = useState(null);
   const [akanDihapus, setAkanDihapus] = useState(null);
   const [pesan, setPesan] = useState(null);
-  const [kueri, setKueri] = useState(KUERI_AWAL);
-  const [perHalaman, setPerHalaman] = useState(5);
-  const [sibukId, setSibukId] = useState(null);
+  const [kueri, setKueri] = useState(() => bacaKueriDariParams(searchParams));
+
   const kataTunda = useDebounce(kueri.kata, 300);
-
-  const daftarAman = Array.isArray(daftar) ? daftar : [];
-  const ringkas = ringkasanStok(daftarAman);
-  const hasilMentah = terapkanKueri(daftarAman, { ...kueri, kata: kataTunda });
-
-  const semuaCocok = Array.isArray(hasilMentah?.semua)
-    ? hasilMentah.semua
-    : Array.isArray(hasilMentah?.data)
-      ? hasilMentah.data
-      : [];
-
-  const totalCocok =
-    typeof hasilMentah?.total === "number" ? hasilMentah.total : semuaCocok.length;
-  const totalHalaman = Math.max(1, Math.ceil(totalCocok / perHalaman));
-  const halamanAktif = Math.min(Math.max(1, kueri.halaman), totalHalaman);
-  const awalIdx = (halamanAktif - 1) * perHalaman;
-  const dataTampil = Array.isArray(hasilMentah?.semua)
-    ? hasilMentah.semua.slice(awalIdx, awalIdx + perHalaman)
-    : semuaCocok.slice(0, perHalaman);
+  const kueriEfektif = { ...kueri, kata: kataTunda };
 
   useEffect(() => {
-    document.title = `Barang (${daftarAman.length}) | ${NAMA_TOKO}`;
-  }, [daftarAman.length]);
+    const params = new URLSearchParams();
+    if (kueriEfektif.kata.trim()) params.set("kata", kueriEfektif.kata.trim());
+    if (kueriEfektif.kategori) params.set("kategori", kueriEfektif.kategori);
+    if (kueriEfektif.urut && kueriEfektif.urut !== "nama-naik") {
+      params.set("urut", kueriEfektif.urut);
+    }
+    if (kueriEfektif.halaman > 1) {
+      params.set("halaman", String(kueriEfektif.halaman));
+    }
+    if (kueriEfektif.perHalaman !== 5) {
+      params.set("perHalaman", String(kueriEfektif.perHalaman));
+    }
+
+    const qs = params.toString();
+    const target = qs ? `?${qs}` : "?";
+    if (window.location.search !== (qs ? `?${qs}` : "")) {
+      router.replace(target, { scroll: false });
+    }
+  }, [
+    kueriEfektif.kata,
+    kueriEfektif.kategori,
+    kueriEfektif.urut,
+    kueriEfektif.halaman,
+    kueriEfektif.perHalaman,
+    router,
+  ]);
+
+  const ringkas = ringkasanStok(daftar);
+  const hasil = terapkanKueri(daftar, kueriEfektif);
+
+  useEffect(() => {
+    document.title = `Barang (${daftar.length}) – ${NAMA_TOKO}`;
+  }, [daftar.length]);
 
   const ubahKueri = (perubahan) => setKueri((lama) => ({ ...lama, ...perubahan, halaman: 1 }));
   const pindahHalaman = (h) => setKueri((lama) => ({ ...lama, halaman: h }));
 
-  function ubahPerHalaman(nilaiBaru) {
-    setPerHalaman(Number(nilaiBaru));
-    setKueri((lama) => ({ ...lama, halaman: 1 }));
-  }
-
-  async function ubahStokCepat(barang, selisih) {
-    const stokBaru = Math.max(0, Number(barang.stok) + selisih);
-    if (stokBaru === Number(barang.stok)) return;
-
-    setSibukId(barang.id);
-    const { ok, data } = await panggilApi(`/api/barang/${barang.id}`, "PUT", {
-      kode: barang.kode,
-      nama: barang.nama,
-      kategori: barang.kategori,
-      harga: String(barang.harga),
-      stok: String(stokBaru),
-      satuan: barang.satuan,
-    });
-    setSibukId(null);
-
-    if (!ok) {
-      setPesan({ jenis: "galat", teks: data?.pesan ?? "Gagal mengubah stok barang." });
-      return;
+  async function muatUlangDariServer() {
+    const { ok, data } = await panggilApi("/api/barang");
+    if (ok && Array.isArray(data)) {
+      setDaftar(data);
+      setKueri(KUERI_AWAL);
+      setPesan({ jenis: "sukses", teks: "Data dimuat ulang dari server." });
     }
-
-    setDaftar((lama) => lama.map((b) => (b.id === data.id ? data : b)));
-    setPesan({
-      jenis: "sukses",
-      teks: `Stok ${data.nama} menjadi ${data.stok} ${data.satuan}.`,
-    });
   }
 
   async function simpan(isian) {
@@ -108,6 +121,28 @@ export default function ManajemenBarang({ barangAwal = [] }) {
     return { ok: true };
   }
 
+  async function ubahStokCepat(barang, selisih) {
+    const stokBaru = Math.max(0, (Number(barang.stok) || 0) + selisih);
+    if (stokBaru === barang.stok) return;
+
+    const { ok, data } = await panggilApi(`/api/barang/${barang.id}`, "PUT", {
+      kode: barang.kode,
+      nama: barang.nama,
+      kategori: barang.kategori,
+      harga: barang.harga,
+      stok: stokBaru,
+      satuan: barang.satuan,
+    });
+
+    if (!ok) {
+      setPesan({ jenis: "galat", teks: data?.pesan ?? "Gagal mengubah stok." });
+      return;
+    }
+
+    setDaftar((lama) => lama.map((b) => (b.id === data.id ? data : b)));
+    setPesan({ jenis: "sukses", teks: `Stok ${data.nama} menjadi ${data.stok}.` });
+  }
+
   async function konfirmasiHapus() {
     const target = akanDihapus;
     setAkanDihapus(null);
@@ -129,38 +164,45 @@ export default function ManajemenBarang({ barangAwal = [] }) {
       kunci: "nama",
       judul: "Nama barang",
       tampil: (b) => (
-        <Link href={`/barang/${b.id}`} className="font-medium text-teal-700 hover:underline">
+        <Link
+          href={`/barang/${b.id}`}
+          className="font-medium text-teal-700 hover:underline"
+        >
           {b.nama}
         </Link>
       ),
     },
     { kunci: "kategori", judul: "Kategori" },
-    { kunci: "harga", judul: "Harga", ratakanan: true, tampil: (b) => formatRupiah(b.harga) },
+    {
+      kunci: "harga",
+      judul: "Harga",
+      ratakanan: true,
+      tampil: (b) => formatRupiah(b.harga),
+    },
     {
       kunci: "stok",
       judul: "Stok",
       tampil: (b) => (
-        <div className="flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1.5">
           <button
             type="button"
-            disabled={sibukId === b.id || b.stok <= 0}
             onClick={() => ubahStokCepat(b, -1)}
-            className="rounded border border-slate-200 p-1 text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={b.stok <= 0}
             aria-label={`Kurangi stok ${b.nama}`}
-            title="Kurangi stok 1"
+            className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <Minus size={14} aria-hidden="true" />
+            -
           </button>
+
           <LabelStok stok={b.stok} />
+
           <button
             type="button"
-            disabled={sibukId === b.id}
             onClick={() => ubahStokCepat(b, 1)}
-            className="rounded border border-slate-200 p-1 text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
             aria-label={`Tambah stok ${b.nama}`}
-            title="Tambah stok 1"
+            className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100"
           >
-            <Plus size={14} aria-hidden="true" />
+            +
           </button>
         </div>
       ),
@@ -195,29 +237,20 @@ export default function ManajemenBarang({ barangAwal = [] }) {
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KartuStatistik label="Jenis barang" nilai={ringkas.jumlahJenis} ikon={Boxes} />
-        <KartuStatistik
-          label="Nilai persediaan"
-          nilai={formatRupiah(ringkas.nilaiPersediaan)}
-          ikon={Wallet}
-        />
+        <KartuStatistik label="Nilai persediaan" nilai={formatRupiah(ringkas.nilaiPersediaan)} ikon={Wallet} />
         <KartuStatistik
           label="Stok menipis"
           nilai={ringkas.menipis}
           ikon={TriangleAlert}
           peringatan={ringkas.menipis > 0}
         />
-        <KartuStatistik
-          label="Stok habis"
-          nilai={ringkas.habis}
-          ikon={PackageX}
-          peringatan={ringkas.habis > 0}
-        />
+        <KartuStatistik label="Stok habis" nilai={ringkas.habis} ikon={PackageX} peringatan={ringkas.habis > 0} />
       </div>
 
       <FormBarang
         key={diedit?.id ?? "baru"}
         nilaiAwal={diedit}
-        daftar={daftarAman}
+        daftar={daftar}
         onSimpan={simpan}
         onBatal={() => setDiedit(null)}
       />
@@ -235,19 +268,19 @@ export default function ManajemenBarang({ barangAwal = [] }) {
 
       <KontrolDaftar kueri={kueri} onUbah={ubahKueri} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-600" aria-live="polite">
-          {totalCocok === daftarAman.length
-            ? `${totalCocok} barang`
-            : `${totalCocok} dari ${daftarAman.length} barang cocok`}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+        <p aria-live="polite">
+          {hasil.total === daftar.length
+            ? `${hasil.total} barang`
+            : `${hasil.total} dari ${daftar.length} barang cocok`}
         </p>
 
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          <span>Tampil per halaman</span>
+        <label className="flex items-center gap-2">
+          <span>Tampil per halaman:</span>
           <select
-            value={perHalaman}
-            onChange={(e) => ubahPerHalaman(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900"
+            value={kueri.perHalaman}
+            onChange={(e) => ubahKueri({ perHalaman: Number(e.target.value) })}
+            className="rounded-lg border border-slate-300 px-2 py-1 text-slate-800"
           >
             {OPSI_PER_HALAMAN.map((n) => (
               <option key={n} value={n}>
@@ -260,15 +293,20 @@ export default function ManajemenBarang({ barangAwal = [] }) {
 
       <TabelData
         kolom={kolom}
-        data={dataTampil}
+        data={hasil.data}
         pesankosong={
-          daftarAman.length === 0
+          daftar.length === 0
             ? "Belum ada barang. Tambahkan lewat form di atas."
             : "Tidak ada barang yang cocok dengan pencarian."
         }
       />
 
-      <Paginasi halaman={halamanAktif} totalHalaman={totalHalaman} onPindah={pindahHalaman} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Paginasi halaman={hasil.halaman} totalHalaman={hasil.totalHalaman} onPindah={pindahHalaman} />
+        <Tombol varian="garis" type="button" onClick={muatUlangDariServer}>
+          Muat ulang data server
+        </Tombol>
+      </div>
 
       {akanDihapus && (
         <DialogKonfirmasi
@@ -279,5 +317,18 @@ export default function ManajemenBarang({ barangAwal = [] }) {
         />
       )}
     </div>
+  );
+}
+
+function ManajemenBarangDenganKey(props) {
+  const searchParams = useSearchParams();
+  return <ManajemenBarangKonten key={searchParams.toString()} {...props} />;
+}
+
+export default function ManajemenBarang(props) {
+  return (
+    <Suspense fallback={<p className="text-slate-600">Memuat filter...</p>}>
+      <ManajemenBarangDenganKey {...props} />
+    </Suspense>
   );
 }
