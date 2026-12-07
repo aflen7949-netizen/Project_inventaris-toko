@@ -3,15 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import LabelStok from "@/components/LabelStok";
 import TombolKembali from "@/components/TombolKembali";
-import { ambilBarangTercache } from "@/lib/data-barang-server";
-import { barangSekategori, cariBarang } from "@/lib/barang";
+import { ambilBarangTercache, ambilBarangTercacheById } from "@/lib/data-barang-server";
+import { barangSekategori } from "@/lib/barang";
 import { formatRupiah } from "@/lib/format";
 
+// Daftar id yang dibuat saat build (prerender). Id lain dicoba saat ada permintaan.
 export async function generateStaticParams() {
   const daftarBarang = await ambilBarangTercache();
   return daftarBarang.map((b) => ({ id: String(b.id) }));
 }
 
+/** Gambar ilustrasi per kategori di public/gambar/kategori/. */
 const GAMBAR_KATEGORI = {
   "Alat Tulis": "/gambar/kategori/alat-tulis.png",
   Makanan: "/gambar/kategori/makanan.png",
@@ -19,9 +21,10 @@ const GAMBAR_KATEGORI = {
   Kebersihan: "/gambar/kategori/kebersihan.png",
 };
 
+// Judul tab mengikuti nama barang
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  const barang = cariBarang(await ambilBarangTercache(), id);
+  const barang = await ambilBarangTercacheById(id);
   if (!barang) return { title: "Barang tidak ditemukan" };
   return {
     title: barang.nama,
@@ -30,12 +33,11 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function DetailBarang({ params }) {
-  const { id } = await params;
-  const daftarBarang = await ambilBarangTercache();
-  const barang = cariBarang(daftarBarang, id);
-  if (!barang) notFound();
+  const { id } = await params; // params berupa Promise di Next.js 15 ke atas
+  const barang = await ambilBarangTercacheById(id); // SELECT ... WHERE b.id = ?
+  if (!barang) notFound(); // tampilkan not-found.js terdekat
 
-  const serupa = barangSekategori(daftarBarang, barang);
+  const serupa = barangSekategori(await ambilBarangTercache(), barang);
   const baris = [
     ["Kode", barang.kode],
     ["Kategori", barang.kategori],
@@ -47,7 +49,6 @@ export default async function DetailBarang({ params }) {
   return (
     <article className="space-y-6">
       <TombolKembali />
-
       <div className="flex flex-wrap items-center gap-5">
         {GAMBAR_KATEGORI[barang.kategori] && (
           <Image

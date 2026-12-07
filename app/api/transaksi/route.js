@@ -1,17 +1,13 @@
 import { revalidateTag } from "next/cache";
-import { ambilSemuaBarang, simpanSemuaBarang } from "@/lib/repo-barang";
+import { ambilSemuaBarang, kurangiStokBarang } from "@/lib/repo-barang";
 import { TAG_BARANG } from "@/lib/data-barang-server";
-import { hitungRingkasan, kurangiStok } from "@/lib/keranjang";
+import { hitungRingkasan } from "@/lib/keranjang";
 import { buatSkemaPembayaran, galatPerKolom } from "@/lib/skema";
-import { gagal, bacaJson, wajibAdmin } from "@/lib/respons";
-import { ambilSesi } from "@/lib/sesi";
+import { gagal, bacaJson } from "@/lib/respons";
 
 // POST /api/transaksi
-// body: { item: [{ id, jumlah }], pelanggan, metode, bayar } -> 201 struk | 400 | 401 | 404 | 409
+// body: { item: [{ id, jumlah }], pelanggan, metode, bayar } -> 201 struk | 400 | 404 | 409
 export async function POST(request) {
-  const tolak = await wajibAdmin(ambilSesi);
-  if (tolak) return tolak;
-
   const isian = await bacaJson(request);
   if (!isian || !Array.isArray(isian.item) || isian.item.length === 0) {
     return gagal(400, "Keranjang kosong atau format tidak sah.");
@@ -22,17 +18,12 @@ export async function POST(request) {
 
   for (const { id, jumlah } of isian.item) {
     const barang = daftar.find((b) => b.id === Number(id));
-    if (!barang) {
-      return gagal(404, `Barang dengan id ${id} tidak ditemukan.`);
-    }
+    if (!barang) return gagal(404, `Barang dengan id ${id} tidak ditemukan.`);
     if (!Number.isInteger(jumlah) || jumlah <= 0) {
       return gagal(400, `Jumlah ${barang.nama} tidak valid.`);
     }
     if (jumlah > barang.stok) {
-      return gagal(
-        409,
-        `Stok ${barang.nama} tidak cukup (sisa ${barang.stok}).`
-      );
+      return gagal(409, `Stok ${barang.nama} tidak cukup (sisa ${barang.stok}).`);
     }
 
     // Harga diambil dari data server, BUKAN dari browser: harga kiriman klien bisa dipalsukan
@@ -51,7 +42,7 @@ export async function POST(request) {
     return gagal(400, "Data pembayaran tidak valid.", galatPerKolom(bayar));
   }
 
-  await simpanSemuaBarang(kurangiStok(daftar, item));
+  await kurangiStokBarang(item); // SEMENTARA: P16 memakai transaksi database dan menyimpan struk
   revalidateTag(TAG_BARANG, { expire: 0 });
 
   const { pelanggan, metode } = bayar.data;

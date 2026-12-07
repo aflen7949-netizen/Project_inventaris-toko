@@ -1,36 +1,25 @@
 import { revalidateTag } from "next/cache";
-import { ambilSemuaBarang, simpanSemuaBarang } from "@/lib/repo-barang";
+import { ambilSemuaBarang, kurangiStokBarang } from "@/lib/repo-barang";
 import { TAG_BARANG } from "@/lib/data-barang-server";
-import { hitungRingkasan, kurangiStok } from "@/lib/keranjang";
+import { hitungRingkasan } from "@/lib/keranjang";
 import { buatSkemaPembayaran, galatPerKolom } from "@/lib/skema";
-import { gagal, bacaJson, wajibAdmin } from "@/lib/respons";
-import { ambilSesi } from "@/lib/sesi";
+import { gagal, bacaJson } from "@/lib/respons";
 
 // POST /kasir/transaksi
-// body: { item: [{ id, jumlah }], pelanggan, metode, bayar } -> 201 transaksi | 400 | 401 | 404 | 409
 export async function POST(request) {
-  const tolak = await wajibAdmin(ambilSesi);
-  if (tolak) return tolak;
-
   const isian = await bacaJson(request);
-  if (!isian) return gagal(400, "Body harus berupa JSON.");
-  if (!Array.isArray(isian.item) || isian.item.length === 0) {
+  if (!isian || !Array.isArray(isian.item) || isian.item.length === 0) {
     return gagal(400, "Keranjang kosong atau format tidak sah.");
   }
 
   const daftar = await ambilSemuaBarang();
   const item = [];
 
-  for (const entri of isian.item) {
-    const id = Number(entri?.id);
-    const jumlah = Number(entri?.jumlah);
-    if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(jumlah) || jumlah <= 0) {
-      return gagal(400, "Data item transaksi tidak valid.");
-    }
-
-    const barang = daftar.find((b) => b.id === id);
-    if (!barang) {
-      return gagal(404, `Barang dengan id ${id} tidak ditemukan.`);
+  for (const { id, jumlah } of isian.item) {
+    const barang = daftar.find((b) => b.id === Number(id));
+    if (!barang) return gagal(404, `Barang dengan id ${id} tidak ditemukan.`);
+    if (!Number.isInteger(jumlah) || jumlah <= 0) {
+      return gagal(400, `Jumlah ${barang.nama} tidak valid.`);
     }
     if (jumlah > barang.stok) {
       return gagal(409, `Stok ${barang.nama} tidak cukup (sisa ${barang.stok}).`);
@@ -46,22 +35,16 @@ export async function POST(request) {
   }
 
   const ringkasan = hitungRingkasan(item);
-  const validasiBayar = buatSkemaPembayaran(ringkasan.total).safeParse({
-    pelanggan: isian.pelanggan ?? "",
-    metode: isian.metode ?? "tunai",
-    bayar: isian.bayar ?? ringkasan.total,
-  });
-
-  if (!validasiBayar.success) {
-    return gagal(400, "Data transaksi tidak valid.", galatPerKolom(validasiBayar));
+  const bayar = buatSkemaPembayaran(ringkasan.total).safeParse(isian);
+  if (!bayar.success) {
+    return gagal(400, "Data pembayaran tidak valid.", galatPerKolom(bayar));
   }
 
-  const daftarBaru = kurangiStok(daftar, item);
-  await simpanSemuaBarang(daftarBaru);
+  await kurangiStokBarang(item);
   revalidateTag(TAG_BARANG, { expire: 0 });
 
-  const { pelanggan, metode } = validasiBayar.data;
-  const dibayar = metode === "tunai" ? validasiBayar.data.bayar : ringkasan.total;
+  const { pelanggan, metode } = bayar.data;
+  const dibayar = metode === "tunai" ? bayar.data.bayar : ringkasan.total;
 
   return Response.json(
     {

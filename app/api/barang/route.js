@@ -1,7 +1,6 @@
 import { revalidateTag } from "next/cache";
-import { ambilSemuaBarang, simpanSemuaBarang } from "@/lib/repo-barang";
+import { ambilSemuaBarang, kodeDipakai, simpanBarangBaru } from "@/lib/repo-barang";
 import { TAG_BARANG } from "@/lib/data-barang-server";
-import { tambahBarang } from "@/lib/barang";
 import { skemaBarang, galatPerKolom } from "@/lib/skema";
 import { gagal, bacaJson, wajibAdmin } from "@/lib/respons";
 import { ambilSesi } from "@/lib/sesi";
@@ -36,19 +35,14 @@ export async function POST(request) {
     return gagal(400, "Data barang tidak valid.", galatPerKolom(hasil));
   }
 
-  const daftar = await ambilSemuaBarang();
-  if (daftar.some((b) => b.kode === hasil.data.kode)) {
-    return gagal(
-      409,
-      `Kode ${hasil.data.kode} sudah dipakai barang lain.`,
-      { kode: "Kode sudah dipakai barang lain." }
-    );
+  if (await kodeDipakai(hasil.data.kode)) {
+    return gagal(409, `Kode ${hasil.data.kode} sudah dipakai barang lain.`, {
+      kode: "Kode sudah dipakai barang lain.",
+    });
   }
 
-  const baru = tambahBarang(daftar, hasil.data);
-  await simpanSemuaBarang(baru);
-  revalidateTag(TAG_BARANG, { expire: 0 });
-  const barang = baru.at(-1);
+  const barang = await simpanBarangBaru(hasil.data);
+  revalidateTag(TAG_BARANG, { expire: 0 }); // Beranda dan Detail langsung memakai data baru
   return Response.json(barang, {
     status: 201,
     headers: { Location: `/api/barang/${barang.id}` },

@@ -5,7 +5,11 @@ vi.mock("server-only", () => ({}));
 
 const mockAmbilSesi = vi.fn();
 const mockAmbilSemuaBarang = vi.fn();
-const mockSimpanSemuaBarang = vi.fn();
+const mockAmbilBarang = vi.fn();
+const mockKodeDipakai = vi.fn();
+const mockSimpanBarangBaru = vi.fn();
+const mockHapusBarangById = vi.fn();
+const mockKurangiStokBarang = vi.fn();
 
 vi.mock("@/lib/sesi", () => ({
   ambilSesi: () => mockAmbilSesi(),
@@ -13,7 +17,11 @@ vi.mock("@/lib/sesi", () => ({
 
 vi.mock("@/lib/repo-barang", () => ({
   ambilSemuaBarang: () => mockAmbilSemuaBarang(),
-  simpanSemuaBarang: (data) => mockSimpanSemuaBarang(data),
+  ambilBarang: (id) => mockAmbilBarang(id),
+  kodeDipakai: (kode, kecualiId) => mockKodeDipakai(kode, kecualiId),
+  simpanBarangBaru: (data) => mockSimpanBarangBaru(data),
+  hapusBarangById: (id) => mockHapusBarangById(id),
+  kurangiStokBarang: (item) => mockKurangiStokBarang(item),
 }));
 
 vi.mock("next/cache", () => ({
@@ -21,7 +29,7 @@ vi.mock("next/cache", () => ({
 }));
 
 import { GET, POST } from "@/app/api/barang/route";
-import { PATCH, DELETE } from "@/app/api/barang/[id]/route";
+import { PUT, DELETE } from "@/app/api/barang/[id]/route";
 import { POST as POST_TRANSAKSI } from "@/app/api/transaksi/route";
 
 const jsonReq = (url, method, body) =>
@@ -45,7 +53,15 @@ describe("Route Handler API yang dilindungi admin", () => {
         satuan: "pcs",
       },
     ]);
-    mockSimpanSemuaBarang.mockResolvedValue(undefined);
+    mockKodeDipakai.mockResolvedValue(false);
+    mockSimpanBarangBaru.mockImplementation(async (data) => ({
+      id: 13,
+      ...data,
+      harga: Number(data.harga),
+      stok: Number(data.stok),
+    }));
+    mockHapusBarangById.mockResolvedValue(true);
+    mockKurangiStokBarang.mockResolvedValue(undefined);
   });
 
   it("tetap mengizinkan GET /api/barang tanpa sesi", async () => {
@@ -71,7 +87,7 @@ describe("Route Handler API yang dilindungi admin", () => {
 
     const res = await POST(req);
     expect(res.status).toBe(401);
-    expect(mockSimpanSemuaBarang).not.toHaveBeenCalled();
+    expect(mockSimpanBarangBaru).not.toHaveBeenCalled();
   });
 
   it("mengizinkan POST /api/barang dengan 201 jika sesi admin ada", async () => {
@@ -87,18 +103,25 @@ describe("Route Handler API yang dilindungi admin", () => {
 
     const res = await POST(req);
     expect(res.status).toBe(201);
-    expect(mockSimpanSemuaBarang).toHaveBeenCalledTimes(1);
+    expect(mockSimpanBarangBaru).toHaveBeenCalledTimes(1);
   });
 
-  it("menolak PATCH dan DELETE /api/barang/[id] dengan 401 jika belum masuk", async () => {
+  it("menolak PUT dan DELETE /api/barang/[id] dengan 401 jika belum masuk", async () => {
     mockAmbilSesi.mockResolvedValue(null);
     const ctx = { params: Promise.resolve({ id: "1" }) };
 
-    const resPatch = await PATCH(
-      jsonReq("http://localhost:3000/api/barang/1", "PATCH", { stok: 5 }),
+    const resPut = await PUT(
+      jsonReq("http://localhost:3000/api/barang/1", "PUT", {
+        kode: "ATK-001",
+        nama: "Buku Tulis",
+        kategori: "Alat Tulis",
+        harga: 15000,
+        stok: 5,
+        satuan: "pcs",
+      }),
       ctx
     );
-    expect(resPatch.status).toBe(401);
+    expect(resPut.status).toBe(401);
 
     const resDelete = await DELETE(
       new NextRequest("http://localhost:3000/api/barang/1", {
@@ -109,13 +132,19 @@ describe("Route Handler API yang dilindungi admin", () => {
     expect(resDelete.status).toBe(401);
   });
 
-  it("menolak POST /api/transaksi dengan 401 jika belum masuk", async () => {
+  it("tetap memproses POST /api/transaksi tanpa sesi admin", async () => {
     mockAmbilSesi.mockResolvedValue(null);
-    const reqDitolak = jsonReq(
+    const reqTransaksi = jsonReq(
       "http://localhost:3000/api/transaksi",
       "POST",
-      { item: [{ id: 1, jumlah: 2 }] }
+      {
+        item: [{ id: 1, jumlah: 2 }],
+        pelanggan: "",
+        metode: "qris",
+        bayar: "",
+      }
     );
-    expect((await POST_TRANSAKSI(reqDitolak)).status).toBe(401);
+    const res = await POST_TRANSAKSI(reqTransaksi);
+    expect(res.status).toBe(201);
   });
 });
