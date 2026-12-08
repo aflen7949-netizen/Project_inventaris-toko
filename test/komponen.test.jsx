@@ -43,7 +43,6 @@ describe("Paginasi", () => {
   });
 });
 
-/** Render bagian kasir di dalam Provider, seperti di halaman sebenarnya. */
 function renderKasir() {
   return render(
     <KeranjangProvider>
@@ -64,9 +63,7 @@ describe("Kasir: keranjang dan diskon", () => {
   it("menambah barang memperbarui total dan info diskon berikutnya", async () => {
     const user = userEvent.setup();
     renderKasir();
-    const tambahSabun = screen.getByRole("button", {
-      name: "Tambah Sabun Cuci Piring ke keranjang",
-    });
+    const tambahSabun = screen.getByRole("button", { name: "Tambah Sabun Cuci Piring ke keranjang" });
     await user.click(tambahSabun);
     await user.click(tambahSabun);
     expect(document.querySelector("[data-uji=total]")).toHaveTextContent("Rp 30.000");
@@ -81,7 +78,7 @@ describe("Kasir: keranjang dan diskon", () => {
     const jumlahSabun = screen.getByRole("spinbutton", { name: "Jumlah Sabun Cuci Piring" });
     await user.clear(jumlahSabun);
     await user.type(jumlahSabun, "14");
-    await user.click(screen.getByRole("button", { name: "Tambah Air Mineral 600 ml" }));
+    await user.click(screen.getByRole("button", { name: "Tambah Air Mineral 600 ml ke keranjang" }));
     expect(screen.getByText("Diskon 15%")).toBeInTheDocument();
     expect(document.querySelector("[data-uji=total]")).toHaveTextContent("Rp 185.300");
   });
@@ -119,12 +116,13 @@ describe("FormPembayaran (React Hook Form + Zod)", () => {
   it("menampilkan kembalian dan mengirim data bertipe angka", async () => {
     const user = userEvent.setup();
     const onBayar = vi.fn();
-    render(<FormPembayaran total={58500} nonaktif={false} onBayar={onBayar} />);
-    await user.type(screen.getByLabelText("Nama pelanggan (opsional)"), "  Budi  ");
+    const pelanggan = [{ id: 2, kode: "PLG-002", nama: "Budi Santoso" }];
+    render(<FormPembayaran total={58500} nonaktif={false} onBayar={onBayar} daftarPelanggan={pelanggan} />);
+    await user.selectOptions(screen.getByLabelText("Pelanggan"), "Budi Santoso (PLG-002)");
     await user.type(screen.getByLabelText("Uang diterima"), "60000");
     expect(screen.getByText(/Kembalian/)).toHaveTextContent("Rp 1.500");
     await user.click(screen.getByRole("button", { name: /Bayar/ }));
-    expect(onBayar).toHaveBeenCalledWith({ pelanggan: "Budi", metode: "tunai", bayar: 60000 });
+    expect(onBayar).toHaveBeenCalledWith({ pelanggan_id: 2, metode: "tunai", bayar: 60000 });
   });
 
   it("QRIS menyembunyikan kolom uang", async () => {

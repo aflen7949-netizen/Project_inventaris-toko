@@ -1,7 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { ambilSemuaBarang, simpanBarangBaru } from "@/lib/repo-barang";
 import { TAG_BARANG, TAG_KATEGORI } from "@/lib/data-barang-server";
-import { skemaBarang, galatPerkolom } from "@/lib/skema";
+import { skemaBarang, galatPerKolom } from "@/lib/skema";
 import { gagal, bacaJson, wajibAdmin, gagalDariDb } from "@/lib/respons";
 import { ambilSesi } from "@/lib/sesi";
 
@@ -24,7 +24,7 @@ export async function POST(request) {
   if (!isian) return gagal(400, "Body harus berupa JSON.");
 
   const hasil = skemaBarang.safeParse(isian);
-  if (!hasil.success) return gagal(400, "Data barang tidak valid.", galatPerkolom(hasil));
+  if (!hasil.success) return gagal(400, "Data barang tidak valid.", galatPerKolom(hasil));
 
   let barang;
   try {

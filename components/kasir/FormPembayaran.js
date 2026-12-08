@@ -1,5 +1,4 @@
 "use client";
-
 import { useMemo } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,21 +6,17 @@ import { buatSkemaPembayaran } from "@/lib/skema";
 import { formatRupiah } from "@/lib/format";
 import Tombol from "../Tombol";
 
-const AWAL = { pelanggan: "", metode: "tunai", bayar: "" };
+const AWAL = { pelanggan_id: "", metode: "tunai", bayar: "" };
 
-export default function FormPembayaran({ total, nonaktif, onBayar }) {
+export default function FormPembayaran({ total, nonaktif, onBayar, daftarPelanggan = [] }) {
   const skema = useMemo(() => buatSkemaPembayaran(total), [total]);
-
   const {
     register,
     handleSubmit,
     control,
     reset,
     formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(skema),
-    defaultValues: AWAL,
-  });
+  } = useForm({ resolver: zodResolver(skema), defaultValues: AWAL });
 
   const metode = useWatch({ control, name: "metode" });
   const bayar = Number(useWatch({ control, name: "bayar" })) || 0;
@@ -32,9 +27,7 @@ export default function FormPembayaran({ total, nonaktif, onBayar }) {
   }
 
   const kelas = (galat) =>
-    `w-full rounded-lg border px-3 py-2 ${
-      galat ? "border-red-500" : "border-slate-300"
-    }`;
+    `w-full rounded-lg border px-3 py-2 ${galat ? "border-red-500" : "border-slate-300"}`;
 
   return (
     <form
@@ -43,17 +36,24 @@ export default function FormPembayaran({ total, nonaktif, onBayar }) {
       className="space-y-3 rounded-xl border border-slate-200 bg-white p-4"
     >
       <div>
-        <label htmlFor="pelanggan" className="text-sm font-medium">
-          Nama pelanggan (opsional)
+        <label htmlFor="pelanggan_id" className="text-sm font-medium">
+          Pelanggan
         </label>
-        <input
-          id="pelanggan"
-          {...register("pelanggan")}
-          className={kelas(errors.pelanggan)}
-          aria-invalid={Boolean(errors.pelanggan)}
-        />
-        {errors.pelanggan && (
-          <p className="text-sm text-red-700">{errors.pelanggan.message}</p>
+        <select
+          id="pelanggan_id"
+          {...register("pelanggan_id")}
+          className={kelas(errors.pelanggan_id)}
+          aria-invalid={Boolean(errors.pelanggan_id)}
+        >
+          <option value="">Umum (tidak terdaftar)</option>
+          {daftarPelanggan.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.nama} ({p.kode})
+            </option>
+          ))}
+        </select>
+        {errors.pelanggan_id && (
+          <p className="text-sm text-red-700">{errors.pelanggan_id.message}</p>
         )}
       </div>
 

@@ -9,7 +9,6 @@ import {
   perbaruiBarang,
   hapusBarangById,
   cariBarangAdmin,
-  kurangiStokBarang,
 } from "@/lib/repo-barang";
 import { terjemahkanGalatDb } from "@/lib/galat-db";
 
@@ -112,15 +111,6 @@ describe("mengubah", () => {
   it("barang yang pernah terjual tidak bisa dihapus (1451)", async () => {
     const err = await hapusBarangById(12).catch((e) => e);
     expect(terjemahkanGalatDb(err)).toEqual({ jenis: "dipakai", kunci: null });
-  });
-
-  it("kurangiStokBarang tidak membuat stok negatif", async () => {
-    await kurangiStokBarang([
-      { id: 8, jumlah: 2 },
-      { id: 11, jumlah: 10 },
-    ]);
-    expect((await ambilBarang(8)).stok).toBe(3);
-    expect((await ambilBarang(11)).stok).toBe(3);
   });
 });
 

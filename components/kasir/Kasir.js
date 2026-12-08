@@ -9,7 +9,7 @@ import RingkasanBelanja from "./RingkasanBelanja";
 import FormPembayaran from "./FormPembayaran";
 import Struk from "./Struk";
 
-export default function Kasir({ barangAwal }) {
+export default function Kasir({ barangAwal, daftarPelanggan = [] }) {
   const [daftar, setDaftar] = useState(barangAwal);
   const [struk, setStruk] = useState(null);
   const [galat, setGalat] = useState("");
@@ -21,14 +21,12 @@ export default function Kasir({ barangAwal }) {
       item: item.map((i) => ({ id: i.id, jumlah: i.jumlah })),
       ...isian,
     });
-
     if (!ok) {
       setGalat(data?.pesan ?? "Transaksi gagal.");
       return false;
     }
-
     setDaftar((lama) => kurangiStok(lama, item));
-    setStruk({ ...data, waktu: new Date(data.waktu).toLocaleString("id-ID") });
+    setStruk(data);
     kosongkan();
     return true;
   }
@@ -43,7 +41,6 @@ export default function Kasir({ barangAwal }) {
         </h2>
         <PilihBarang daftar={daftar} />
       </section>
-
       <section className="space-y-4 lg:col-span-2" aria-labelledby="judul-keranjang">
         <h2 id="judul-keranjang" className="text-lg font-bold">
           Keranjang ({ringkasan.jumlahUnit})
@@ -55,7 +52,12 @@ export default function Kasir({ barangAwal }) {
             {galat}
           </p>
         )}
-        <FormPembayaran total={ringkasan.total} nonaktif={item.length === 0} onBayar={bayar} />
+        <FormPembayaran
+          total={ringkasan.total}
+          nonaktif={item.length === 0}
+          onBayar={bayar}
+          daftarPelanggan={daftarPelanggan}
+        />
       </section>
     </div>
   );

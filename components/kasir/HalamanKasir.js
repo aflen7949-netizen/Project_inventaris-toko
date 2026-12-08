@@ -4,17 +4,15 @@ import { KeranjangProvider } from "@/context/KeranjangContext";
 import Kasir from "./Kasir";
 import Tombol from "../Tombol";
 
-export default function HalamanKasir({ sumber = "/api/barang" }) {
+export default function HalamanKasir({ sumber = "/api/barang", sumberPelanggan = "/api/pelanggan" }) {
   const { data, memuat, galat, muatUlang } = useFetch(sumber);
+  const pelanggan = useFetch(sumberPelanggan);
 
   if (memuat) {
     return (
-      <div aria-busy="true" className="space-y-3">
-        <p className="text-slate-600">Memuat data barang...</p>
-        {[1, 2, 3].map((n) => (
-          <div key={n} className="h-12 animate-pulse rounded-lg bg-slate-200" />
-        ))}
-      </div>
+      <p aria-busy="true" className="text-slate-600">
+        Memuat data barang...
+      </p>
     );
   }
 
@@ -32,7 +30,7 @@ export default function HalamanKasir({ sumber = "/api/barang" }) {
 
   return (
     <KeranjangProvider>
-      <Kasir barangAwal={data} />
+      <Kasir barangAwal={data} daftarPelanggan={pelanggan.data ?? []} />
     </KeranjangProvider>
   );
 }
