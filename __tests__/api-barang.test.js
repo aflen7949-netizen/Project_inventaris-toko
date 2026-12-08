@@ -47,7 +47,7 @@ const konteks = (id) => ({ params: Promise.resolve({ id: String(id) }) });
 const BARU = {
   kode: "ATK-004",
   nama: "Penggaris 30 cm",
-  kategori: "Alat Tulis",
+  kategori_id: 1,
   harga: "7000",
   stok: "10",
   satuan: "pcs",
@@ -78,6 +78,7 @@ describe("POST /api/barang", () => {
     expect(res.headers.get("Location")).toBe("/api/barang/13");
     expect(await res.json()).toMatchObject({
       id: 13,
+      kategori_id: 1,
       harga: 7000,
       stok: 10,
     });
@@ -127,6 +128,7 @@ describe("/api/barang/[id]", () => {
         ...BARU,
         kode: "KBR-003",
         nama: "Sabun Cuci Piring",
+        kategori_id: 4,
         stok: "5",
       }),
       konteks(12)
@@ -167,13 +169,11 @@ describe("/api/barang/[id]", () => {
     ).toBe(404);
   });
 
-  it("DELETE barang yang pernah terjual ditolak foreign key (ditangani di P15)", async () => {
-    await expect(
-      DELETE(minta("/api/barang/12", "DELETE"), konteks(12))
-    ).rejects.toMatchObject({
-      code: "ER_ROW_IS_REFERENCED_2",
-      errno: 1451,
-    });
+  it("DELETE barang yang pernah terjual mengembalikan 409", async () => {
+    const res = await DELETE(minta("/api/barang/12", "DELETE"), konteks(12));
+    expect(res.status).toBe(409);
+    const body = await res.json();
+    expect(body.pesan).toContain("sudah pernah terjual");
   });
 });
 

@@ -3,7 +3,11 @@ import { useFetch } from "@/hooks/useFetch";
 import ManajemenBarang from "./ManajemenBarang";
 import Tombol from "./Tombol";
 
-export default function HalamanBarang({ sumber = "/api/barang" }) {
+export default function HalamanBarang({
+  sumber = "/api/barang",
+  daftarKategori,
+  modeAdmin = false,
+}) {
   const { data, memuat, galat, muatUlang } = useFetch(sumber);
 
   if (memuat) {
@@ -29,5 +33,11 @@ export default function HalamanBarang({ sumber = "/api/barang" }) {
     );
   }
 
-  return <ManajemenBarang barangAwal={data} />;
+  return (
+    <ManajemenBarang
+      barangAwal={data}
+      daftarKategori={daftarKategori}
+      modeAdmin={modeAdmin}
+    />
+  );
 }

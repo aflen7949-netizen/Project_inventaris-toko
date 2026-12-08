@@ -30,7 +30,18 @@ function Kolom({ id, label, galat, children }) {
   );
 }
 
-export default function FormBarang({ nilaiAwal, daftar, onSimpan, onBatal }) {
+export default function FormBarang({
+  nilaiAwal,
+  daftar,
+  daftarKategori = KATEGORI,
+  onSimpan,
+  onBatal,
+}) {
+  const pilihanKategori =
+    Array.isArray(daftarKategori) && daftarKategori.length > 0
+      ? daftarKategori
+      : KATEGORI;
+
   const [isian, setIsian] = useState(
     nilaiAwal
       ? {
@@ -127,7 +138,7 @@ export default function FormBarang({ nilaiAwal, daftar, onSimpan, onBatal }) {
           {...aria("kategori")}
         >
           <option value="">Pilih kategori</option>
-          {KATEGORI.map((k) => (
+          {pilihanKategori.map((k) => (
             <option key={k} value={k}>
               {k}
             </option>

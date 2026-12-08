@@ -4,17 +4,17 @@ import { skemaBarang, buatSkemaPembayaran, galatPerKolom } from "@/lib/skema";
 const VALID = {
   kode: "ATK-004",
   nama: "Penggaris",
-  kategori: "Alat Tulis",
+  kategori_id: "1",
   harga: "7000",
   stok: "10",
   satuan: "pcs",
 };
 
 describe("skemaBarang", () => {
-  it("menerima data valid dan mengubah harga/stok menjadi angka", () => {
+  it("menerima data valid dan mengubah harga/stok/kategori_id menjadi angka", () => {
     const hasil = skemaBarang.safeParse(VALID);
     expect(hasil.success).toBe(true);
-    expect(hasil.data).toMatchObject({ harga: 7000, stok: 10 });
+    expect(hasil.data).toMatchObject({ kategori_id: 1, harga: 7000, stok: 10 });
   });
 
   it("membuang spasi di tepi teks", () => {
@@ -25,7 +25,8 @@ describe("skemaBarang", () => {
     ["kode", "atk-004", "Format kode"],
     ["kode", "ATK-4", "Format kode"],
     ["nama", "Pe", "minimal 3"],
-    ["kategori", "Elektronik", "Pilih kategori"],
+    ["kategori_id", "", "Pilih kategori"],
+    ["kategori_id", "0", "Pilih kategori"],
     ["harga", "0", "lebih dari 0"],
     ["harga", "7500.5", "bilangan bulat"],
     ["stok", "-1", "tidak boleh negatif"],

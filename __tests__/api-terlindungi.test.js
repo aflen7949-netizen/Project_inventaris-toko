@@ -6,7 +6,6 @@ vi.mock("server-only", () => ({}));
 const mockAmbilSesi = vi.fn();
 const mockAmbilSemuaBarang = vi.fn();
 const mockAmbilBarang = vi.fn();
-const mockKodeDipakai = vi.fn();
 const mockSimpanBarangBaru = vi.fn();
 const mockHapusBarangById = vi.fn();
 const mockKurangiStokBarang = vi.fn();
@@ -18,7 +17,6 @@ vi.mock("@/lib/sesi", () => ({
 vi.mock("@/lib/repo-barang", () => ({
   ambilSemuaBarang: () => mockAmbilSemuaBarang(),
   ambilBarang: (id) => mockAmbilBarang(id),
-  kodeDipakai: (kode, kecualiId) => mockKodeDipakai(kode, kecualiId),
   simpanBarangBaru: (data) => mockSimpanBarangBaru(data),
   hapusBarangById: (id) => mockHapusBarangById(id),
   kurangiStokBarang: (item) => mockKurangiStokBarang(item),
@@ -47,16 +45,17 @@ describe("Route Handler API yang dilindungi admin", () => {
         id: 1,
         kode: "ATK-001",
         nama: "Buku Tulis",
+        kategori_id: 1,
         kategori: "Alat Tulis",
         harga: 15000,
         stok: 20,
         satuan: "pcs",
       },
     ]);
-    mockKodeDipakai.mockResolvedValue(false);
     mockSimpanBarangBaru.mockImplementation(async (data) => ({
       id: 13,
       ...data,
+      kategori_id: Number(data.kategori_id),
       harga: Number(data.harga),
       stok: Number(data.stok),
     }));
@@ -79,7 +78,7 @@ describe("Route Handler API yang dilindungi admin", () => {
     const req = jsonReq("http://localhost:3000/api/barang", "POST", {
       kode: "ATK-004",
       nama: "Penggaris 30 cm",
-      kategori: "Alat Tulis",
+      kategori_id: 1,
       harga: "25000",
       stok: "10",
       satuan: "pcs",
@@ -95,7 +94,7 @@ describe("Route Handler API yang dilindungi admin", () => {
     const req = jsonReq("http://localhost:3000/api/barang", "POST", {
       kode: "ATK-004",
       nama: "Penggaris 30 cm",
-      kategori: "Alat Tulis",
+      kategori_id: 1,
       harga: "25000",
       stok: "10",
       satuan: "pcs",
@@ -114,7 +113,7 @@ describe("Route Handler API yang dilindungi admin", () => {
       jsonReq("http://localhost:3000/api/barang/1", "PUT", {
         kode: "ATK-001",
         nama: "Buku Tulis",
-        kategori: "Alat Tulis",
+        kategori_id: 1,
         harga: 15000,
         stok: 5,
         satuan: "pcs",

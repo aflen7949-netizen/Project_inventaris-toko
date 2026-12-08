@@ -3,7 +3,7 @@ import { Search } from "lucide-react";
 import { KATEGORI } from "@/lib/data-barang";
 import { PILIHAN_URUT } from "@/lib/kueri";
 
-export default function KontrolDaftar({ kueri, onUbah }) {
+export default function KontrolDaftar({ kueri, onUbah, daftarKategori = KATEGORI }) {
   return (
     <div className="grid gap-3 sm:grid-cols-3">
       <label className="relative sm:col-span-1">
@@ -26,7 +26,7 @@ export default function KontrolDaftar({ kueri, onUbah }) {
           className="rounded-lg border border-slate-300 px-3 py-2"
         >
           <option value="">Semua kategori</option>
-          {KATEGORI.map((k) => (
+          {daftarKategori.map((k) => (
             <option key={k} value={k}>
               {k}
             </option>

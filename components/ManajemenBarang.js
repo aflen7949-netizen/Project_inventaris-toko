@@ -40,7 +40,7 @@ function bacaKueriDariParams(searchParams) {
   return { kata, kategori, urut, halaman, perHalaman };
 }
 
-function ManajemenBarangKonten({ barangAwal }) {
+function ManajemenBarangKonten({ barangAwal, daftarKategori, modeAdmin = false }) {
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -182,55 +182,62 @@ function ManajemenBarangKonten({ barangAwal }) {
     {
       kunci: "stok",
       judul: "Stok",
-      tampil: (b) => (
-        <div className="inline-flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => ubahStokCepat(b, -1)}
-            disabled={b.stok <= 0}
-            aria-label={`Kurangi stok ${b.nama}`}
-            className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            -
-          </button>
+      tampil: (b) =>
+        modeAdmin ? (
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => ubahStokCepat(b, -1)}
+              disabled={b.stok <= 0}
+              aria-label={`Kurangi stok ${b.nama}`}
+              className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              -
+            </button>
 
+            <LabelStok stok={b.stok} />
+
+            <button
+              type="button"
+              onClick={() => ubahStokCepat(b, 1)}
+              aria-label={`Tambah stok ${b.nama}`}
+              className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100"
+            >
+              +
+            </button>
+          </div>
+        ) : (
           <LabelStok stok={b.stok} />
-
-          <button
-            type="button"
-            onClick={() => ubahStokCepat(b, 1)}
-            aria-label={`Tambah stok ${b.nama}`}
-            className="h-6 w-6 rounded border border-slate-300 text-sm font-medium hover:bg-slate-100"
-          >
-            +
-          </button>
-        </div>
-      ),
+        ),
     },
-    {
-      kunci: "aksi",
-      judul: "Aksi",
-      tampil: (b) => (
-        <div className="flex gap-1">
-          <button
-            type="button"
-            onClick={() => setDiedit(b)}
-            className="rounded p-2 text-teal-700 hover:bg-teal-50"
-            aria-label={`Edit ${b.nama}`}
-          >
-            <Pencil size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAkanDihapus(b)}
-            className="rounded p-2 text-red-600 hover:bg-red-50"
-            aria-label={`Hapus ${b.nama}`}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-          </button>
-        </div>
-      ),
-    },
+    ...(modeAdmin
+      ? [
+          {
+            kunci: "aksi",
+            judul: "Aksi",
+            tampil: (b) => (
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  onClick={() => setDiedit(b)}
+                  className="rounded p-2 text-teal-700 hover:bg-teal-50"
+                  aria-label={`Edit ${b.nama}`}
+                >
+                  <Pencil size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAkanDihapus(b)}
+                  className="rounded p-2 text-red-600 hover:bg-red-50"
+                  aria-label={`Hapus ${b.nama}`}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -247,13 +254,16 @@ function ManajemenBarangKonten({ barangAwal }) {
         <KartuStatistik label="Stok habis" nilai={ringkas.habis} ikon={PackageX} peringatan={ringkas.habis > 0} />
       </div>
 
-      <FormBarang
-        key={diedit?.id ?? "baru"}
-        nilaiAwal={diedit}
-        daftar={daftar}
-        onSimpan={simpan}
-        onBatal={() => setDiedit(null)}
-      />
+      {modeAdmin && (
+        <FormBarang
+          key={diedit?.id ?? "baru"}
+          nilaiAwal={diedit}
+          daftar={daftar}
+          daftarKategori={daftarKategori}
+          onSimpan={simpan}
+          onBatal={() => setDiedit(null)}
+        />
+      )}
 
       {pesan && (
         <p
@@ -266,7 +276,7 @@ function ManajemenBarangKonten({ barangAwal }) {
         </p>
       )}
 
-      <KontrolDaftar kueri={kueri} onUbah={ubahKueri} />
+      <KontrolDaftar kueri={kueri} onUbah={ubahKueri} daftarKategori={daftarKategori} />
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
         <p aria-live="polite">
@@ -296,7 +306,7 @@ function ManajemenBarangKonten({ barangAwal }) {
         data={hasil.data}
         pesankosong={
           daftar.length === 0
-            ? "Belum ada barang. Tambahkan lewat form di atas."
+            ? "Belum ada barang. Tambahkan lewat menu admin."
             : "Tidak ada barang yang cocok dengan pencarian."
         }
       />
@@ -308,7 +318,7 @@ function ManajemenBarangKonten({ barangAwal }) {
         </Tombol>
       </div>
 
-      {akanDihapus && (
+      {modeAdmin && akanDihapus && (
         <DialogKonfirmasi
           judul="Hapus barang?"
           pesan={`${akanDihapus.nama} (${akanDihapus.kode}) akan dihapus dari daftar.`}
